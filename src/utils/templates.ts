@@ -206,12 +206,24 @@ function computeBehindWordSpec(
   rawWord: string,
   W: number
 ): { fontSize: number; letterSpacing: number } {
-  const fontSize = Math.min(
-    52,
-    Math.max(30, Math.round((W - 56) / Math.max(3.6, rawWord.length * 0.72)))
+  const minSize = W <= 285 ? 24 : 30;
+  const maxSize = W <= 285 ? 42 : 52;
+  const sidePad = W <= 285 ? 44 : 56;
+  const baseSize = Math.min(
+    maxSize,
+    Math.max(minSize, Math.round((W - sidePad) / Math.max(3.6, rawWord.length * 0.72)))
   );
-  const letterSpacing = rawWord.length <= 4 ? 5 : rawWord.length <= 6 ? 4 : 3.2;
-  return { fontSize, letterSpacing };
+  const tracking = rawWord.length <= 4 ? 5 : rawWord.length <= 6 ? 4 : 3.2;
+  const est = estimateTextWidth(rawWord, baseSize, tracking);
+  const maxW = Math.max(80, W - sidePad);
+  if (est <= maxW) {
+    return { fontSize: baseSize, letterSpacing: tracking };
+  }
+  const ratio = maxW / est;
+  return {
+    fontSize: Math.max(minSize, Math.round(baseSize * ratio)),
+    letterSpacing: Number(Math.max(1.2, tracking * ratio).toFixed(2)),
+  };
 }
 
 export function buildTemplateBehindSVG(
@@ -320,31 +332,214 @@ export function buildTemplateBehindSVG(
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"></svg>`;
 }
 
-function estimateVisualUnits(str: string): number {
+const TRAILING_NO_BREAK_LEADING = new Set(['，', '。', '、', '！', '？', '：', '；', '）', '》', '”', '·', ',', '.', '!', '?', ':', ';', ')']);
+
+/**
+ * Estimates horizontal SVG pixel width conservatively across CJK and Latin glyphs
+ * so text remains safely inside container bounds regardless of OS fallback fonts.
+ */
+export function estimateTextWidth(str: string, fontSize: number, letterSpacing = 0): number {
+  const text = str || '';
+  if (!text) return 0;
   let units = 0;
-  for (const ch of str) {
-    units += ch.charCodeAt(0) > 0xff ? 1.05 : 0.62;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (code > 0xff) {
+      units += 1.08;
+    } else if (/[·.\s,:'|!ilI]/.test(ch)) {
+      units += 0.42;
+    } else if (/[A-Z0-9]/.test(ch)) {
+      units += 0.68;
+    } else {
+      units += 0.6;
+    }
   }
-  return Math.max(1, units);
+  return units * fontSize + Math.max(0, text.length - 1) * letterSpacing;
 }
 
-function computeTitleLayout(
-  rawTitle: string,
+export interface SingleLineFitOptions {
+  baseSize: number;
+  minSize: number;
+  baseTracking?: number;
+  minTracking?: number;
+}
+
+export interface SingleLineFitResult {
+  text: string;
+  fontSize: number;
+  letterSpacing: number;
+}
+
+/**
+ * Fits a single line of text within `maxWidth` by proportionally scaling fontSize & tracking
+ * first, and cleanly appending an ellipsis only if it still exceeds at minimum readable size.
+ */
+export function fitSingleLineText(
+  rawText: string,
   maxWidth: number,
-  baseSize: number,
-  baseTracking: number
-): { fontSize: number; letterSpacing: number } {
-  const trimmed = (rawTitle || '').trim();
-  const units = estimateVisualUnits(trimmed);
-  const chars = Math.max(0, trimmed.length - 1);
-  const estWidth = units * baseSize + chars * baseTracking;
-  if (estWidth <= maxWidth) {
-    return { fontSize: baseSize, letterSpacing: baseTracking };
+  opts: SingleLineFitOptions
+): SingleLineFitResult {
+  const text = (rawText || '').trim();
+  const baseTracking = opts.baseTracking ?? 0;
+  const minTracking = opts.minTracking ?? Math.min(baseTracking, 0.3);
+  const safeMaxW = Math.max(24, maxWidth);
+
+  if (!text) {
+    return { text: '', fontSize: opts.baseSize, letterSpacing: baseTracking };
   }
-  const ratio = maxWidth / estWidth;
-  const fontSize = Math.max(14, Number((baseSize * ratio).toFixed(1)));
-  const letterSpacing = Number(Math.max(0.4, baseTracking * ratio * 0.7).toFixed(2));
-  return { fontSize, letterSpacing };
+
+  const baseEst = estimateTextWidth(text, opts.baseSize, baseTracking);
+  if (baseEst <= safeMaxW) {
+    return { text, fontSize: opts.baseSize, letterSpacing: baseTracking };
+  }
+
+  const ratio = safeMaxW / baseEst;
+  const scaledSize = Math.max(opts.minSize, Number((opts.baseSize * ratio).toFixed(1)));
+  const scaledTracking = Number(Math.max(minTracking, baseTracking * ratio * 0.72).toFixed(2));
+
+  if (estimateTextWidth(text, scaledSize, scaledTracking) <= safeMaxW) {
+    return { text, fontSize: scaledSize, letterSpacing: scaledTracking };
+  }
+
+  // Trim gracefully at minimum size with ellipsis
+  let chars = Array.from(text);
+  while (chars.length > 1) {
+    chars = chars.slice(0, -1);
+    const candidate = `${chars.join('').trimEnd()}…`;
+    if (estimateTextWidth(candidate, scaledSize, scaledTracking) <= safeMaxW) {
+      return { text: candidate, fontSize: scaledSize, letterSpacing: scaledTracking };
+    }
+  }
+
+  return { text: '…', fontSize: scaledSize, letterSpacing: scaledTracking };
+}
+
+export interface MultiLineFitOptions {
+  baseSize: number;
+  minSize: number;
+  maxLines?: number;
+  baseTracking?: number;
+}
+
+export interface MultiLineFitResult {
+  lines: string[];
+  fontSize: number;
+  letterSpacing: number;
+  lineHeight: number;
+}
+
+/**
+ * Wraps CJK / Latin copy into up to `maxLines` lines when a narrow card width would otherwise
+ * shrink single-line copy below legible size or collide into right-hand barcodes/stamps.
+ */
+export function fitMultiLineText(
+  rawText: string,
+  maxWidth: number,
+  opts: MultiLineFitOptions
+): MultiLineFitResult {
+  const text = (rawText || '').trim();
+  const baseTracking = opts.baseTracking ?? 0.35;
+  const maxLines = Math.max(1, opts.maxLines ?? 2);
+  const safeMaxW = Math.max(40, maxWidth);
+
+  if (!text) {
+    return {
+      lines: [],
+      fontSize: opts.baseSize,
+      letterSpacing: baseTracking,
+      lineHeight: Number((opts.baseSize * 1.24).toFixed(1)),
+    };
+  }
+
+  // Try comfortable 1-line fit first (>= 82% of baseSize)
+  const softSingleMin = Math.max(opts.minSize, Number((opts.baseSize * 0.82).toFixed(1)));
+  const estSingle = estimateTextWidth(text, opts.baseSize, baseTracking);
+  if (estSingle <= safeMaxW) {
+    return {
+      lines: [text],
+      fontSize: opts.baseSize,
+      letterSpacing: baseTracking,
+      lineHeight: Number((opts.baseSize * 1.24).toFixed(1)),
+    };
+  }
+  const singleRatio = safeMaxW / estSingle;
+  const singleScaled = Number((opts.baseSize * singleRatio).toFixed(1));
+  if (singleScaled >= softSingleMin || maxLines === 1) {
+    const fitted = fitSingleLineText(text, safeMaxW, {
+      baseSize: opts.baseSize,
+      minSize: opts.minSize,
+      baseTracking,
+      minTracking: 0.2,
+    });
+    return {
+      lines: [fitted.text],
+      fontSize: fitted.fontSize,
+      letterSpacing: fitted.letterSpacing,
+      lineHeight: Number((fitted.fontSize * 1.24).toFixed(1)),
+    };
+  }
+
+  // Wrap into up to maxLines at a balanced readable size
+  const wrapSize = Math.max(opts.minSize, Math.min(opts.baseSize, Number((opts.baseSize * 0.86).toFixed(1))));
+  const wrapTracking = Number(Math.min(baseTracking, 0.3).toFixed(2));
+  const chars = Array.from(text);
+  const lines: string[] = [];
+  let cursor = 0;
+
+  for (let lineIdx = 0; lineIdx < maxLines && cursor < chars.length; lineIdx++) {
+    const isLast = lineIdx === maxLines - 1;
+    if (isLast) {
+      const rest = chars.slice(cursor).join('').trim();
+      const fittedRest = fitSingleLineText(rest, safeMaxW, {
+        baseSize: wrapSize,
+        minSize: opts.minSize,
+        baseTracking: wrapTracking,
+        minTracking: 0.15,
+      });
+      if (fittedRest.text) lines.push(fittedRest.text);
+      break;
+    }
+
+    let end = cursor;
+    let lastSpace = -1;
+    while (end < chars.length) {
+      const candidate = chars.slice(cursor, end + 1).join('');
+      if (estimateTextWidth(candidate, wrapSize, wrapTracking) > safeMaxW) {
+        break;
+      }
+      if (chars[end] === ' ') lastSpace = end;
+      end++;
+    }
+
+    if (end <= cursor) end = cursor + 1;
+    if (end < chars.length && lastSpace > cursor && chars[end] !== ' ') {
+      // Break on word boundary for Latin words when available
+      const sliceWord = chars.slice(cursor, end).join('');
+      if (/^[a-zA-Z0-9\s.,'"-]+$/.test(sliceWord.slice(-4))) {
+        end = lastSpace + 1;
+      }
+    }
+    // Avoid orphaned opening punctuation on next line
+    if (end < chars.length && TRAILING_NO_BREAK_LEADING.has(chars[end]) && end - cursor > 2) {
+      end--;
+    }
+
+    const lineStr = chars.slice(cursor, end).join('').trim();
+    if (lineStr) lines.push(lineStr);
+    cursor = end;
+    while (cursor < chars.length && chars[cursor] === ' ') cursor++;
+  }
+
+  return {
+    lines,
+    fontSize: wrapSize,
+    letterSpacing: wrapTracking,
+    lineHeight: Number((wrapSize * 1.24).toFixed(1)),
+  };
+}
+
+function renderClipDef(id: string, x: number, y: number, w: number, h: number): string {
+  return `<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${Math.max(10, w)}" height="${Math.max(10, h)}"/></clipPath></defs>`;
 }
 
 export function buildTemplateFrontSVG(
@@ -361,24 +556,71 @@ export function buildTemplateFrontSVG(
   const trayFill = darkPanel ? 'rgba(12, 22, 44, 0.68)' : 'rgba(255, 255, 255, 0.78)';
   const headerFill = darkPanel ? 'rgba(12, 22, 44, 0.52)' : 'rgba(255, 255, 255, 0.58)';
   const rimHighlight = darkPanel ? 'rgba(200, 225, 255, 0.34)' : 'rgba(255, 255, 255, 0.92)';
+  const isNarrow = W <= 285;
 
-  const title = esc(copy.title);
-  const sub = esc(copy.subtitle);
-  const quote = esc(copy.quote);
-  const tag = esc(copy.tag);
-  const stamp = esc(copy.stamp);
+  const stampRaw = copy.stamp || '';
+  const stamp = esc(stampRaw);
 
   if (template === 'specimen') {
     const winTop = 52;
     const winBottom = H - 134;
     const cardTop = H - 126;
     const cardHeight = 110;
-    const barcodeX = W - 82;
-    const dividerX = W - 92;
-    const titleLayout = computeTitleLayout(copy.title, dividerX - 36, 25, 3.2);
+    const barcodeW = isNarrow ? 44 : 54;
+    const dividerX = W - (isNarrow ? 76 : 92);
+    const barcodeX = dividerX + (isNarrow ? 8 : 10);
+
+    const headerTagMaxW = stampRaw ? W - 84 - 37 - 10 : W - 37 - 26;
+    const tagFitted = fitSingleLineText(copy.tag, headerTagMaxW, {
+      baseSize: 7.8,
+      minSize: 6.2,
+      baseTracking: 1.2,
+      minTracking: 0.3,
+    });
+    const stampFitted = fitSingleLineText(stampRaw, 54, {
+      baseSize: 8.4,
+      minSize: 6.5,
+      baseTracking: 0.4,
+      minTracking: 0.1,
+    });
+
+    const leftColMaxW = dividerX - 28 - 8;
+    const titleFitted = fitSingleLineText(copy.title, leftColMaxW, {
+      baseSize: 25,
+      minSize: 13.5,
+      baseTracking: 3.2,
+      minTracking: 0.35,
+    });
+    const subFitted = fitSingleLineText(copy.subtitle, leftColMaxW, {
+      baseSize: 7.6,
+      minSize: 5.8,
+      baseTracking: 1.35,
+      minTracking: 0.25,
+    });
+    const quoteFitted = fitMultiLineText(copy.quote, W - 56, {
+      baseSize: 9.5,
+      minSize: 7.4,
+      maxLines: 2,
+      baseTracking: 0.4,
+    });
+    const quoteY = quoteFitted.lines.length > 1 ? cardTop + 88.5 : cardTop + 95;
+    const quoteMarkup =
+      quoteFitted.lines.length > 0
+        ? `<text x="28" y="${quoteY}" font-family="'Noto Sans SC', sans-serif" font-size="${quoteFitted.fontSize}" font-weight="500" letter-spacing="${quoteFitted.letterSpacing}" fill="${ink}" fill-opacity="0.86">${quoteFitted.lines
+            .map((ln, idx) =>
+              idx === 0 ? esc(ln) : `<tspan x="28" dy="${quoteFitted.lineHeight}">${esc(ln)}</tspan>`
+            )
+            .join('')}</text>`
+        : '';
+
+    const eyebrowLeft = isNarrow ? 'CHARACTER ARCHIVE' : 'CHARACTER ARCHIVE · 角色透卡档案';
 
     return `
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        ${renderClipDef('pp-spec-hdr-clip', 34, 18, headerTagMaxW + 4, 28)}
+        ${renderClipDef('pp-spec-left-clip', 26, cardTop + 22, leftColMaxW + 4, 52)}
+        ${renderClipDef('pp-spec-bio-clip', 26, cardTop + 76, W - 52, 34)}
+
         <!-- Outer precision UV-printed acrylic frame -->
         <rect x="11" y="11" width="${W - 22}" height="${H - 22}" rx="14" fill="none" stroke="${rimHighlight}" stroke-width="1.2" stroke-opacity="0.72"/>
         <rect x="12" y="12" width="${W - 24}" height="${H - 24}" rx="13" fill="none" stroke="${ink}" stroke-width="0.8" stroke-opacity="0.42"/>
@@ -386,11 +628,13 @@ export function buildTemplateFrontSVG(
         <!-- Top Specimen Header Strip (UV-frosted bar) -->
         <rect x="18" y="18" width="${W - 36}" height="28" rx="8" fill="${headerFill}" stroke="${ink}" stroke-width="0.65" stroke-opacity="0.22"/>
         <circle cx="29" cy="32" r="2.6" fill="${ink}" fill-opacity="0.75"/>
-        <text x="37" y="34.8" font-family="'JetBrains Mono', monospace" font-size="7.8" font-weight="500" letter-spacing="1.2" fill="${ink}" fill-opacity="0.86">${tag}</text>
+        <g clip-path="url(#pp-spec-hdr-clip)">
+          <text x="37" y="34.8" font-family="'JetBrains Mono', monospace" font-size="${tagFitted.fontSize}" font-weight="500" letter-spacing="${tagFitted.letterSpacing}" fill="${ink}" fill-opacity="0.86">${esc(tagFitted.text)}</text>
+        </g>
         ${
           stamp
             ? `<rect x="${W - 84}" y="23" width="60" height="18" rx="6" fill="${ink}" fill-opacity="0.12" stroke="${ink}" stroke-width="0.65" stroke-opacity="0.42"/>
-               <text x="${W - 54}" y="34.8" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="8.4" font-weight="600" fill="${ink}">${stamp}</text>`
+               <text x="${W - 54}" y="34.8" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="${stampFitted.fontSize}" font-weight="600" fill="${ink}">${esc(stampFitted.text)}</text>`
             : ''
         }
 
@@ -404,23 +648,25 @@ export function buildTemplateFrontSVG(
         <text x="23" y="${Math.round((winTop + winBottom) / 2)}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="5.8" letter-spacing="2.1" fill="${ink}" fill-opacity="0.42" transform="rotate(-90 23 ${Math.round((winTop + winBottom) / 2)})">PARAPANE · 4D ACRYLIC</text>
         <text x="${W - 23}" y="${Math.round((winTop + winBottom) / 2)}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="5.8" letter-spacing="2.1" fill="${ink}" fill-opacity="0.42" transform="rotate(90 ${W - 23} ${Math.round((winTop + winBottom) / 2)})">3MM CAST · UV SPECIMEN</text>
 
-        <!-- Bottom Frosted Translucent Character Profile Card (角色介绍卡) -->
+        <!-- Bottom Frosted Translucent Character Profile Card -->
         <rect x="18" y="${cardTop}" width="${W - 36}" height="${cardHeight}" rx="11" fill="${trayFill}" stroke="${ink}" stroke-width="0.8" stroke-opacity="0.3"/>
         <line x1="26" y1="${cardTop + 1}" x2="${W - 26}" y2="${cardTop + 1}" stroke="${rimHighlight}" stroke-width="1.1" stroke-opacity="0.88"/>
 
         <!-- Profile Card Eyebrow Row -->
-        <text x="28" y="${cardTop + 14.5}" font-family="'JetBrains Mono', monospace" font-size="6.8" font-weight="600" letter-spacing="1.4" fill="${ink}" fill-opacity="0.64">CHARACTER ARCHIVE · 角色透卡档案</text>
-        <text x="${W - 28}" y="${cardTop + 14.5}" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="6.8" font-weight="600" letter-spacing="1.1" fill="${ink}" fill-opacity="0.64">4D · 5 LAYERS</text>
+        <text x="28" y="${cardTop + 14.5}" font-family="'JetBrains Mono', monospace" font-size="6.8" font-weight="600" letter-spacing="1.2" fill="${ink}" fill-opacity="0.64">${eyebrowLeft}</text>
+        <text x="${W - 28}" y="${cardTop + 14.5}" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="6.8" font-weight="600" letter-spacing="1.0" fill="${ink}" fill-opacity="0.64">4D · 5 LAYERS</text>
         <line x1="26" y1="${cardTop + 21}" x2="${W - 26}" y2="${cardTop + 21}" stroke="${ink}" stroke-width="0.6" stroke-opacity="0.22"/>
 
         <!-- Profile Card Main Left: Character Name + Series Code -->
-        <text x="28" y="${cardTop + 50}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleLayout.fontSize}" letter-spacing="${titleLayout.letterSpacing}" fill="${ink}">${title}</text>
-        <text x="28" y="${cardTop + 67}" font-family="'JetBrains Mono', monospace" font-size="7.6" font-weight="500" letter-spacing="1.35" fill="${ink}" fill-opacity="0.72">${sub}</text>
+        <g clip-path="url(#pp-spec-left-clip)">
+          <text x="28" y="${cardTop + 50}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+          <text x="28" y="${cardTop + 67}" font-family="'JetBrains Mono', monospace" font-size="${subFitted.fontSize}" font-weight="500" letter-spacing="${subFitted.letterSpacing}" fill="${ink}" fill-opacity="0.72">${esc(subFitted.text)}</text>
+        </g>
 
         <!-- Profile Card Main Right: Vertical Spec Divider + Collector Barcode -->
         <line x1="${dividerX}" y1="${cardTop + 27}" x2="${dividerX}" y2="${cardTop + 71}" stroke="${ink}" stroke-width="0.6" stroke-opacity="0.22"/>
-        <text x="${barcodeX + 27}" y="${cardTop + 37}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="6.4" font-weight="600" letter-spacing="1.1" fill="${ink}" fill-opacity="0.72">UV-3MM · ED.01</text>
-        <g fill="${ink}" fill-opacity="0.74" transform="translate(${barcodeX}, ${cardTop + 42})">
+        <text x="${barcodeX + barcodeW / 2}" y="${cardTop + 37}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="${isNarrow ? 5.8 : 6.4}" font-weight="600" letter-spacing="${isNarrow ? 0.6 : 1.1}" fill="${ink}" fill-opacity="0.72">UV-3MM · ED.01</text>
+        <g fill="${ink}" fill-opacity="0.74" transform="translate(${barcodeX}, ${cardTop + 42}) scale(${(barcodeW / 54).toFixed(3)}, 1)">
           <rect x="0" y="0" width="2.2" height="25"/><rect x="4" y="0" width="1.1" height="25"/>
           <rect x="7" y="0" width="3" height="25"/><rect x="12" y="0" width="1.2" height="25"/>
           <rect x="15" y="0" width="2.2" height="25"/><rect x="19.5" y="0" width="1.4" height="25"/>
@@ -430,57 +676,165 @@ export function buildTemplateFrontSVG(
           <rect x="48" y="0" width="2.2" height="25"/><rect x="52" y="0" width="1.6" height="25"/>
         </g>
 
-        <!-- Profile Card Bottom Bio Strip (Full Width, Unobstructed) -->
+        <!-- Profile Card Bottom Bio Strip (Smart 1-2 line wrap, clipped guard) -->
         <line x1="26" y1="${cardTop + 76}" x2="${W - 26}" y2="${cardTop + 76}" stroke="${ink}" stroke-width="0.55" stroke-opacity="0.18"/>
-        <text x="28" y="${cardTop + 95}" font-family="'Noto Sans SC', sans-serif" font-size="9.5" font-weight="500" letter-spacing="0.45" fill="${ink}" fill-opacity="0.86">${quote}</text>
+        <g clip-path="url(#pp-spec-bio-clip)">
+          ${quoteMarkup}
+        </g>
       </svg>
     `;
   }
 
   if (template === 'magazine') {
     const cardTop = H - 110;
-    const magTitle = computeTitleLayout(copy.title, W - 110, 25, 2.8);
+    const barcodeScaleX = isNarrow ? 0.8 : 1;
+    const barcodeW = Math.round(41 * barcodeScaleX);
+    const barcodeX = W - (isNarrow ? 60 : 72);
+    const leftTextMaxW = barcodeX - 28 - 10;
+
+    const stampMaxW = stampRaw ? Math.min(82, Math.round(W * 0.28)) : 0;
+    const headerSubMaxW = W - 52 - (stampRaw ? stampMaxW + 8 : 0);
+    const subFitted = fitSingleLineText(copy.subtitle, headerSubMaxW, {
+      baseSize: 7.8,
+      minSize: 6.0,
+      baseTracking: 1.5,
+      minTracking: 0.3,
+    });
+    const stampFitted = fitSingleLineText(stampRaw, Math.max(32, stampMaxW), {
+      baseSize: 8.2,
+      minSize: 6.4,
+      baseTracking: 0.4,
+      minTracking: 0.1,
+    });
+
+    const titleFitted = fitSingleLineText(copy.title, leftTextMaxW, {
+      baseSize: 25,
+      minSize: 13.5,
+      baseTracking: 2.8,
+      minTracking: 0.35,
+    });
+    const quoteFitted = fitMultiLineText(copy.quote, leftTextMaxW, {
+      baseSize: 11.2,
+      minSize: 8.4,
+      maxLines: 2,
+      baseTracking: 0.35,
+    });
+    const tagFitted = fitSingleLineText(copy.tag, leftTextMaxW, {
+      baseSize: 7.6,
+      minSize: 6.0,
+      baseTracking: 1.3,
+      minTracking: 0.25,
+    });
+
+    const isTwoLineQuote = quoteFitted.lines.length > 1;
+    const titleY = isTwoLineQuote ? cardTop + 29 : cardTop + 34;
+    const quoteY = isTwoLineQuote ? cardTop + 47 : cardTop + 56;
+    const tagY = isTwoLineQuote ? cardTop + 81 : cardTop + 77;
+    const quoteSvg =
+      quoteFitted.lines.length > 0
+        ? `<text x="28" y="${quoteY}" font-family="'Cormorant Garamond', 'Noto Sans SC', Georgia, serif" font-style="italic" font-size="${quoteFitted.fontSize}" letter-spacing="${quoteFitted.letterSpacing}" fill="${ink}" fill-opacity="0.82">${quoteFitted.lines
+            .map((ln, idx) =>
+              idx === 0 ? esc(ln) : `<tspan x="28" dy="${quoteFitted.lineHeight}">${esc(ln)}</tspan>`
+            )
+            .join('')}</text>`
+        : '';
+
     return `
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        ${renderClipDef('pp-mag-hdr-clip', 24, 18, headerSubMaxW + 4, 24)}
+        ${renderClipDef('pp-mag-text-clip', 26, cardTop + 4, leftTextMaxW + 4, 84)}
+
         <rect x="13" y="13" width="${W - 26}" height="${H - 26}" rx="12" fill="none" stroke="${ink}" stroke-width="0.75" stroke-opacity="0.38"/>
         <rect x="18" y="18" width="${W - 36}" height="24" rx="6" fill="${headerFill}" stroke="${ink}" stroke-width="0.5" stroke-opacity="0.18"/>
-        <text x="26" y="33" font-family="'JetBrains Mono', monospace" font-size="7.8" letter-spacing="1.5" fill="${ink}" fill-opacity="0.84">${sub}</text>
-        ${stamp ? `<text x="${W - 26}" y="33" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="8.2" font-weight="600" fill="${ink}">${stamp}</text>` : ''}
+        <g clip-path="url(#pp-mag-hdr-clip)">
+          <text x="26" y="33" font-family="'JetBrains Mono', monospace" font-size="${subFitted.fontSize}" letter-spacing="${subFitted.letterSpacing}" fill="${ink}" fill-opacity="0.84">${esc(subFitted.text)}</text>
+        </g>
+        ${stamp ? `<text x="${W - 26}" y="33" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="${stampFitted.fontSize}" font-weight="600" fill="${ink}">${esc(stampFitted.text)}</text>` : ''}
 
         <rect x="18" y="${cardTop}" width="${W - 36}" height="92" rx="10" fill="${trayFill}" stroke="${ink}" stroke-width="0.7" stroke-opacity="0.26"/>
-        <text x="28" y="${cardTop + 34}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${magTitle.fontSize}" letter-spacing="${magTitle.letterSpacing}" fill="${ink}">${title}</text>
-        <text x="28" y="${cardTop + 56}" font-family="'Cormorant Garamond', 'Noto Sans SC', Georgia, serif" font-style="italic" font-size="11.5" letter-spacing="0.4" fill="${ink}" fill-opacity="0.82">${quote}</text>
-        <text x="28" y="${cardTop + 76}" font-family="'JetBrains Mono', monospace" font-size="7.6" letter-spacing="1.4" fill="${ink}" fill-opacity="0.65">${tag}</text>
-        <g fill="${ink}" fill-opacity="0.72" transform="translate(${W - 72}, ${cardTop + 20})">
+        <g clip-path="url(#pp-mag-text-clip)">
+          <text x="28" y="${titleY}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+          ${quoteSvg}
+          <text x="28" y="${tagY}" font-family="'JetBrains Mono', monospace" font-size="${tagFitted.fontSize}" letter-spacing="${tagFitted.letterSpacing}" fill="${ink}" fill-opacity="0.65">${esc(tagFitted.text)}</text>
+        </g>
+        <g fill="${ink}" fill-opacity="0.72" transform="translate(${barcodeX}, ${cardTop + 20}) scale(${barcodeScaleX}, 1)">
           <rect x="0" y="0" width="2" height="44"/><rect x="4" y="0" width="1" height="44"/>
           <rect x="7" y="0" width="3" height="44"/><rect x="12" y="0" width="1" height="44"/>
           <rect x="15" y="0" width="2" height="44"/><rect x="20" y="0" width="1.5" height="44"/>
           <rect x="24" y="0" width="3" height="44"/><rect x="29" y="0" width="1" height="44"/>
           <rect x="33" y="0" width="2" height="44"/><rect x="38" y="0" width="2.5" height="44"/>
         </g>
+        <!-- Subtle spacing spacer (${barcodeW}px wide reserved right column) -->
       </svg>
     `;
   }
 
   if (template === 'ticket') {
     const notchY = Math.round(H * 0.74);
-    const ticketTitle = computeTitleLayout(copy.title, W - 110, 24, 2.8);
+    const stubReserve = stampRaw ? 64 : 26;
+    const textMaxW = W - stubReserve - 26 - 8;
+
+    const subFitted = fitSingleLineText(copy.subtitle, W - 92, {
+      baseSize: 8,
+      minSize: 6.2,
+      baseTracking: 1.1,
+      minTracking: 0.3,
+    });
+    const titleFitted = fitSingleLineText(copy.title, textMaxW, {
+      baseSize: 24,
+      minSize: 13.5,
+      baseTracking: 2.8,
+      minTracking: 0.35,
+    });
+    const quoteFitted = fitMultiLineText(copy.quote, textMaxW, {
+      baseSize: 9.6,
+      minSize: 7.6,
+      maxLines: 2,
+      baseTracking: 0.35,
+    });
+    const tagFitted = fitSingleLineText(copy.tag, textMaxW, {
+      baseSize: 7.8,
+      minSize: 6.0,
+      baseTracking: 1.2,
+      minTracking: 0.25,
+    });
+    const stampFitted = fitSingleLineText(stampRaw, 30, {
+      baseSize: 8.5,
+      minSize: 6.0,
+    });
+
+    const isTwoLine = quoteFitted.lines.length > 1;
+    const titleY = isTwoLine ? H - 83 : H - 78;
+    const quoteY = isTwoLine ? H - 64 : H - 54;
+    const tagY = isTwoLine ? H - 28 : H - 31;
+    const quoteSvg =
+      quoteFitted.lines.length > 0
+        ? `<text x="26" y="${quoteY}" font-family="'Noto Sans SC', sans-serif" font-size="${quoteFitted.fontSize}" letter-spacing="${quoteFitted.letterSpacing}" fill="${ink}" fill-opacity="0.82">${quoteFitted.lines
+            .map((ln, idx) =>
+              idx === 0 ? esc(ln) : `<tspan x="26" dy="${quoteFitted.lineHeight}">${esc(ln)}</tspan>`
+            )
+            .join('')}</text>`
+        : '';
+
     return `
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        ${renderClipDef('pp-tkt-text-clip', 24, H - 110, textMaxW + 4, 92)}
         <path d="M16 24 L24 16 L${W - 24} 16 L${W - 16} 24 L${W - 16} ${notchY - 10} A10 10 0 0 0 ${W - 16} ${notchY + 10} L${W - 16} ${H - 24} L${W - 24} ${H - 16} L24 ${H - 16} L16 ${H - 24} L16 ${notchY + 10} A10 10 0 0 0 16 ${notchY - 10} Z"
               fill="none" stroke="${ink}" stroke-width="0.9" stroke-opacity="0.52"/>
         <line x1="28" y1="${notchY}" x2="${W - 28}" y2="${notchY}" stroke="${ink}" stroke-width="0.75" stroke-dasharray="3 4" stroke-opacity="0.5"/>
-        <text x="26" y="34" font-family="'JetBrains Mono', monospace" font-size="8" letter-spacing="1.1" fill="${ink}" fill-opacity="0.82">${sub}</text>
+        <text x="26" y="34" font-family="'JetBrains Mono', monospace" font-size="${subFitted.fontSize}" letter-spacing="${subFitted.letterSpacing}" fill="${ink}" fill-opacity="0.82">${esc(subFitted.text)}</text>
         <text x="${W - 26}" y="34" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="8" fill="${ink}" fill-opacity="0.82">35MM</text>
-        <text x="26" y="${H - 78}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${ticketTitle.fontSize}" letter-spacing="${ticketTitle.letterSpacing}" fill="${ink}">${title}</text>
-        <text x="26" y="${H - 54}" font-family="'Noto Sans SC', sans-serif" font-size="9.6" letter-spacing="0.4" fill="${ink}" fill-opacity="0.82">${quote}</text>
-        <text x="26" y="${H - 31}" font-family="'JetBrains Mono', monospace" font-size="7.8" letter-spacing="1.2" fill="${ink}" fill-opacity="0.66">${tag}</text>
+        <g clip-path="url(#pp-tkt-text-clip)">
+          <text x="26" y="${titleY}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+          ${quoteSvg}
+          <text x="26" y="${tagY}" font-family="'JetBrains Mono', monospace" font-size="${tagFitted.fontSize}" letter-spacing="${tagFitted.letterSpacing}" fill="${ink}" fill-opacity="0.66">${esc(tagFitted.text)}</text>
+        </g>
         ${
           stamp
-            ? `<g transform="translate(${W - 52}, ${H - 64}) rotate(-12)">
-                 <circle cx="0" cy="0" r="19" fill="none" stroke="${ink}" stroke-width="1.2" stroke-opacity="0.76"/>
-                 <circle cx="0" cy="0" r="15.5" fill="none" stroke="${ink}" stroke-width="0.5" stroke-dasharray="2 2" stroke-opacity="0.65"/>
-                 <text x="0" y="3.5" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="8.5" font-weight="600" fill="${ink}">${stamp}</text>
+            ? `<g transform="translate(${W - 46}, ${H - 64}) rotate(-12)">
+                 <circle cx="0" cy="0" r="18" fill="none" stroke="${ink}" stroke-width="1.2" stroke-opacity="0.76"/>
+                 <circle cx="0" cy="0" r="14.5" fill="none" stroke="${ink}" stroke-width="0.5" stroke-dasharray="2 2" stroke-opacity="0.65"/>
+                 <text x="0" y="3.5" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="${stampFitted.fontSize}" font-weight="600" fill="${ink}">${esc(stampFitted.text)}</text>
                </g>`
             : ''
         }
@@ -490,49 +844,154 @@ export function buildTemplateFrontSVG(
 
   if (template === 'journal') {
     const winBottom = Math.round(H * 0.73);
-    const journalTitle = computeTitleLayout(copy.title, W - 120, 24, 2.8);
+    const titleMaxW = stampRaw ? W - 94 - 28 : W - 56;
+    const titleFitted = fitSingleLineText(copy.title, titleMaxW, {
+      baseSize: 24,
+      minSize: 13.5,
+      baseTracking: 2.8,
+      minTracking: 0.35,
+    });
+    const stampFitted = fitSingleLineText(stampRaw, 50, {
+      baseSize: 9.2,
+      minSize: 6.5,
+    });
+    const quoteFitted = fitMultiLineText(copy.quote, W - 56, {
+      baseSize: 9.8,
+      minSize: 7.8,
+      maxLines: 2,
+      baseTracking: 0.35,
+    });
+    const footerFitted = fitSingleLineText(`${copy.tag} · ${copy.subtitle}`, W - 56, {
+      baseSize: 7.8,
+      minSize: 6.0,
+      baseTracking: 1.2,
+      minTracking: 0.25,
+    });
+
+    const isTwoLine = quoteFitted.lines.length > 1;
+    const quoteY = isTwoLine ? H - 62 : H - 56;
+    const quoteSvg =
+      quoteFitted.lines.length > 0
+        ? `<text x="28" y="${quoteY}" font-family="'Noto Sans SC', sans-serif" font-size="${quoteFitted.fontSize}" letter-spacing="${quoteFitted.letterSpacing}" fill="${ink}" fill-opacity="0.8">${quoteFitted.lines
+            .map((ln, idx) =>
+              idx === 0 ? esc(ln) : `<tspan x="28" dy="${quoteFitted.lineHeight}">${esc(ln)}</tspan>`
+            )
+            .join('')}</text>`
+        : '';
+
     return `
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+        ${renderClipDef('pp-jrn-title-clip', 26, H - 112, titleMaxW + 4, 38)}
+        ${renderClipDef('pp-jrn-bio-clip', 26, H - 76, W - 52, 54)}
         <path d="M16 38 V22 H32 M${W - 32} 22 H${W - 16} V38 M16 ${winBottom - 12} V${winBottom + 4} H32 M${W - 32} ${winBottom + 4} H${W - 16} V${winBottom - 12}" fill="none" stroke="${ink}" stroke-width="1.2" stroke-opacity="0.52"/>
-        <text x="28" y="${H - 82}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${journalTitle.fontSize}" letter-spacing="${journalTitle.letterSpacing}" fill="${ink}">${title}</text>
+        <g clip-path="url(#pp-jrn-title-clip)">
+          <text x="28" y="${H - 82}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+        </g>
         ${
           stamp
             ? `<rect x="${W - 86}" y="${H - 100}" width="58" height="20" rx="10" fill="${ink}" fill-opacity="0.12"/>
-               <text x="${W - 57}" y="${H - 86.5}" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="9.2" fill="${ink}">${stamp}</text>`
+               <text x="${W - 57}" y="${H - 86.5}" text-anchor="middle" font-family="'Noto Sans SC', sans-serif" font-size="${stampFitted.fontSize}" fill="${ink}">${esc(stampFitted.text)}</text>`
             : ''
         }
-        <text x="28" y="${H - 56}" font-family="'Noto Sans SC', sans-serif" font-size="9.8" letter-spacing="0.4" fill="${ink}" fill-opacity="0.8">${quote}</text>
-        <text x="28" y="${H - 32}" font-family="'JetBrains Mono', monospace" font-size="7.8" letter-spacing="1.2" fill="${ink}" fill-opacity="0.62">${tag} · ${sub}</text>
+        <g clip-path="url(#pp-jrn-bio-clip)">
+          ${quoteSvg}
+          <text x="28" y="${H - 28}" font-family="'JetBrains Mono', monospace" font-size="${footerFitted.fontSize}" letter-spacing="${footerFitted.letterSpacing}" fill="${ink}" fill-opacity="0.62">${esc(footerFitted.text)}</text>
+        </g>
       </svg>
     `;
   }
 
   if (template === 'polaroid') {
-    const polaroidTitle = computeTitleLayout(copy.title, W - 52, 24, 2);
+    const contentW = W - 48;
+    const titleFitted = fitSingleLineText(copy.title, contentW, {
+      baseSize: 24,
+      minSize: 13.5,
+      baseTracking: 2,
+      minTracking: 0.3,
+    });
+    const quoteFitted = fitMultiLineText(copy.quote, contentW, {
+      baseSize: 9.8,
+      minSize: 7.8,
+      maxLines: 2,
+      baseTracking: 0.35,
+    });
+    const subFitted = fitSingleLineText(copy.subtitle, contentW * 0.56, {
+      baseSize: 7.6,
+      minSize: 5.8,
+      baseTracking: 1.2,
+      minTracking: 0.25,
+    });
+    const tagFitted = fitSingleLineText(copy.tag, contentW * 0.4, {
+      baseSize: 7.6,
+      minSize: 5.8,
+      baseTracking: 1.0,
+      minTracking: 0.2,
+    });
+    const isTwoLine = quoteFitted.lines.length > 1;
+    const titleY = isTwoLine ? H - 84 : H - 78;
+    const quoteY = isTwoLine ? H - 64 : H - 54;
+    const quoteSvg =
+      quoteFitted.lines.length > 0
+        ? `<text x="24" y="${quoteY}" font-family="'Noto Sans SC', sans-serif" font-size="${quoteFitted.fontSize}" letter-spacing="${quoteFitted.letterSpacing}" fill="${ink}" fill-opacity="0.78">${quoteFitted.lines
+            .map((ln, idx) =>
+              idx === 0 ? esc(ln) : `<tspan x="24" dy="${quoteFitted.lineHeight}">${esc(ln)}</tspan>`
+            )
+            .join('')}</text>`
+        : '';
+
     return `
       <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-        <text x="24" y="${H - 78}" font-family="'Cormorant Garamond', 'Noto Serif SC', serif" font-weight="700" font-size="${polaroidTitle.fontSize}" letter-spacing="${polaroidTitle.letterSpacing}" fill="${ink}">${title}</text>
-        <text x="24" y="${H - 54}" font-family="'Noto Sans SC', sans-serif" font-size="9.8" letter-spacing="0.45" fill="${ink}" fill-opacity="0.78">${quote}</text>
-        <line x1="24" y1="${H - 38}" x2="${W - 24}" y2="${H - 38}" stroke="${ink}" stroke-opacity="0.18" stroke-width="0.7"/>
-        <text x="24" y="${H - 22}" font-family="'JetBrains Mono', monospace" font-size="7.6" letter-spacing="1.3" fill="${ink}" fill-opacity="0.6">${sub}</text>
-        <text x="${W - 24}" y="${H - 22}" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="7.6" letter-spacing="1.1" fill="${ink}" fill-opacity="0.6">${tag}</text>
+        ${renderClipDef('pp-pol-clip', 22, H - 108, W - 44, 98)}
+        <g clip-path="url(#pp-pol-clip)">
+          <text x="24" y="${titleY}" font-family="'Cormorant Garamond', 'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+          ${quoteSvg}
+          <line x1="24" y1="${H - 36}" x2="${W - 24}" y2="${H - 36}" stroke="${ink}" stroke-opacity="0.18" stroke-width="0.7"/>
+          <text x="24" y="${H - 21}" font-family="'JetBrains Mono', monospace" font-size="${subFitted.fontSize}" letter-spacing="${subFitted.letterSpacing}" fill="${ink}" fill-opacity="0.6">${esc(subFitted.text)}</text>
+          <text x="${W - 24}" y="${H - 21}" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="${tagFitted.fontSize}" letter-spacing="${tagFitted.letterSpacing}" fill="${ink}" fill-opacity="0.6">${esc(tagFitted.text)}</text>
+        </g>
       </svg>
     `;
   }
 
   // minimal
-  const minimalTitle = computeTitleLayout(copy.title, W - 52, 23, 3);
+  const tagMaxW = stampRaw ? W - 76 : W - 48;
+  const tagFitted = fitSingleLineText(copy.tag, tagMaxW, {
+    baseSize: 8,
+    minSize: 6.2,
+    baseTracking: 1.8,
+    minTracking: 0.3,
+  });
+  const stampFitted = fitSingleLineText(stampRaw, 18, {
+    baseSize: 9.5,
+    minSize: 6.2,
+  });
+  const titleFitted = fitSingleLineText(copy.title, W - 48, {
+    baseSize: 23,
+    minSize: 13.5,
+    baseTracking: 3,
+    minTracking: 0.35,
+  });
+  const subFitted = fitSingleLineText(copy.subtitle, W - 48, {
+    baseSize: 7.8,
+    minSize: 6.0,
+    baseTracking: 1.4,
+    minTracking: 0.25,
+  });
+
   return `
     <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
-      <text x="24" y="34" font-family="'JetBrains Mono', monospace" font-size="8" letter-spacing="1.8" fill="${ink}" fill-opacity="0.68">${tag}</text>
+      ${renderClipDef('pp-min-clip', 22, H - 72, W - 44, 60)}
+      <text x="24" y="34" font-family="'JetBrains Mono', monospace" font-size="${tagFitted.fontSize}" letter-spacing="${tagFitted.letterSpacing}" fill="${ink}" fill-opacity="0.68">${esc(tagFitted.text)}</text>
       ${
         stamp
           ? `<circle cx="${W - 34}" cy="31" r="11" fill="none" stroke="${ink}" stroke-width="0.9" stroke-opacity="0.58"/>
-             <text x="${W - 34}" y="34.5" text-anchor="middle" font-family="'Noto Serif SC', serif" font-size="9.5" fill="${ink}">${stamp}</text>`
+             <text x="${W - 34}" y="34.5" text-anchor="middle" font-family="'Noto Serif SC', serif" font-size="${stampFitted.fontSize}" fill="${ink}">${esc(stampFitted.text)}</text>`
           : ''
       }
-      <text x="24" y="${H - 44}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${minimalTitle.fontSize}" letter-spacing="${minimalTitle.letterSpacing}" fill="${ink}">${title}</text>
-      <text x="24" y="${H - 24}" font-family="'JetBrains Mono', monospace" font-size="7.8" letter-spacing="1.4" fill="${ink}" fill-opacity="0.65">${sub}</text>
+      <g clip-path="url(#pp-min-clip)">
+        <text x="24" y="${H - 44}" font-family="'Noto Serif SC', serif" font-weight="700" font-size="${titleFitted.fontSize}" letter-spacing="${titleFitted.letterSpacing}" fill="${ink}">${esc(titleFitted.text)}</text>
+        <text x="24" y="${H - 24}" font-family="'JetBrains Mono', monospace" font-size="${subFitted.fontSize}" letter-spacing="${subFitted.letterSpacing}" fill="${ink}" fill-opacity="0.65">${esc(subFitted.text)}</text>
+      </g>
     </svg>
   `;
 }
