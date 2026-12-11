@@ -269,7 +269,10 @@ export function useCardProject(
         craft: {
           ...prev.craft,
           aspectRatio: meta.recommendedAspectRatio ?? '64:100',
+          customWidthMm: meta.recommendedCustomWidthMm ?? prev.craft.customWidthMm,
+          customHeightMm: meta.recommendedCustomHeightMm ?? prev.craft.customHeightMm,
           fx: meta.recommendedFx,
+          pureMode: Boolean(meta.recommendedPureMode),
         },
         layers: {
           l1: { ...presetToLayerConfig('l1', presets.l1, locale), processedUrl: resolvedMap.l1 },

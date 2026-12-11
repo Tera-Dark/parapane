@@ -32,6 +32,13 @@ import gemL2Url from '../assets/images/gem_l2_tail_ribbons.png';
 import gemL3Url from '../assets/images/gem_l3_hero.png';
 import gemL4Url from '../assets/images/gem_l4_stars.png';
 
+function publicAssetUrl(relativePath: string): string {
+  const env = (import.meta as { env?: { BASE_URL?: string } }).env;
+  const base = env?.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}${relativePath.replace(/^\/+/, '')}`;
+}
+
 export interface SampleLayerPreset {
   url: string | null;
   fileName: string | null;
@@ -49,6 +56,7 @@ export interface SampleLayerPreset {
 
 export interface SamplePackMeta {
   id: string;
+  category?: 'studio' | 'photo25d';
   nameZh: string;
   nameEn: string;
   badgeZh?: string;
@@ -59,6 +67,9 @@ export interface SamplePackMeta {
   recommendedCoating: CoatingId;
   recommendedFx: ParticleFxId;
   recommendedAspectRatio?: AspectRatioId;
+  recommendedCustomWidthMm?: number;
+  recommendedCustomHeightMm?: number;
+  recommendedPureMode?: boolean;
   copyZh: CardCopy;
   copyEn: CardCopy;
 }
@@ -234,7 +245,142 @@ export const SAMPLE_PACKS: SamplePackMeta[] = [
       accentColor: '#8C3B58',
     },
   },
+  {
+    id: 'snow-fireworks-25d',
+    category: 'photo25d',
+    nameZh: '雪夜烟火 · 实拍2.5D',
+    nameEn: 'Snowy Fireworks · 2.5D',
+    badgeZh: '实拍 01 · 3:4',
+    badgeEn: 'PHOTO 01 · 3:4',
+    swatch: '#3B82F6',
+    recommendedScene: 'abyss',
+    recommendedTemplate: 'journal',
+    recommendedCoating: 'clear',
+    recommendedFx: 'fairy_motes',
+    recommendedAspectRatio: '3:4',
+    recommendedCustomWidthMm: 75,
+    recommendedCustomHeightMm: 100,
+    recommendedPureMode: true,
+    copyZh: {
+      title: '雪夜烟火 · 实拍2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: '冬夜烟火与蕾丝油纸伞定格的四层立体雪境',
+      tag: 'PHOTO 01 · 2.5D',
+      stamp: '实拍 01',
+      accentColor: '#1E3A5F',
+    },
+    copyEn: {
+      title: 'Snowy Fireworks · 2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: 'Four-layer parallax depth of winter fireworks and lace parasol',
+      tag: 'PHOTO 01 · 2.5D',
+      stamp: 'PHOTO 01',
+      accentColor: '#1E3A5F',
+    },
+  },
+  {
+    id: 'twilight-glance-25d',
+    category: 'photo25d',
+    nameZh: '暮光回眸 · 实拍2.5D',
+    nameEn: 'Twilight Glance · 2.5D',
+    badgeZh: '实拍 02 · 9:16',
+    badgeEn: 'PHOTO 02 · 9:16',
+    swatch: '#D97706',
+    recommendedScene: 'botanical',
+    recommendedTemplate: 'magazine',
+    recommendedCoating: 'clear',
+    recommendedFx: 'embers',
+    recommendedAspectRatio: 'custom',
+    recommendedCustomWidthMm: 57,
+    recommendedCustomHeightMm: 102,
+    recommendedPureMode: true,
+    copyZh: {
+      title: '暮光回眸 · 实拍2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: '落日余晖穿过栏杆与针织袖口的温柔景深',
+      tag: 'PHOTO 02 · 2.5D',
+      stamp: '实拍 02',
+      accentColor: '#7C3A1D',
+    },
+    copyEn: {
+      title: 'Twilight Glance · 2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: 'Golden sunset light drifting through railing and knit sleeves',
+      tag: 'PHOTO 02 · 2.5D',
+      stamp: 'PHOTO 02',
+      accentColor: '#7C3A1D',
+    },
+  },
+  {
+    id: 'blinds-afternoon-25d',
+    category: 'photo25d',
+    nameZh: '百叶午后 · 实拍2.5D',
+    nameEn: 'Sunlit Blinds · 2.5D',
+    badgeZh: '实拍 03 · 3:4',
+    badgeEn: 'PHOTO 03 · 3:4',
+    swatch: '#B45309',
+    recommendedScene: 'blinds',
+    recommendedTemplate: 'journal',
+    recommendedCoating: 'clear',
+    recommendedFx: 'fairy_motes',
+    recommendedAspectRatio: '3:4',
+    recommendedCustomWidthMm: 75,
+    recommendedCustomHeightMm: 100,
+    recommendedPureMode: true,
+    copyZh: {
+      title: '百叶午后 · 实拍2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: '暖阳穿过木质百叶窗，与书桌琴声落满慵懒午后',
+      tag: 'PHOTO 03 · 2.5D',
+      stamp: '实拍 03',
+      accentColor: '#784421',
+    },
+    copyEn: {
+      title: 'Sunlit Blinds · 2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: 'Warm afternoon sunbeams filtering across wooden blinds and desk',
+      tag: 'PHOTO 03 · 2.5D',
+      stamp: 'PHOTO 03',
+      accentColor: '#784421',
+    },
+  },
+  {
+    id: 'cosplay-rooftop-25d',
+    category: 'photo25d',
+    nameZh: '天台 · 实拍2.5D',
+    nameEn: 'Rooftop · 2.5D',
+    badgeZh: '实拍 04 · 3:4',
+    badgeEn: 'PHOTO 04 · 3:4',
+    swatch: '#0284C7',
+    recommendedScene: 'lighttable',
+    recommendedTemplate: 'magazine',
+    recommendedCoating: 'clear',
+    recommendedFx: 'fairy_motes',
+    recommendedAspectRatio: '3:4',
+    recommendedCustomWidthMm: 75,
+    recommendedCustomHeightMm: 100,
+    recommendedPureMode: true,
+    copyZh: {
+      title: '天台 · 实拍2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: '晴空天台与四层真实景深拆解的立体瞬间',
+      tag: 'PHOTO 04 · 2.5D',
+      stamp: '实拍 04',
+      accentColor: '#1E3A5F',
+    },
+    copyEn: {
+      title: 'Rooftop · 2.5D',
+      subtitle: 'PARAPANE · 2.5D PHOTO',
+      quote: 'Crisp blue rooftop sky split into four true parallax depth planes',
+      tag: 'PHOTO 04 · 2.5D',
+      stamp: 'PHOTO 04',
+      accentColor: '#1E3A5F',
+    },
+  },
 ];
+
+export const STUDIO_SAMPLE_PACKS = SAMPLE_PACKS.filter((p) => p.category !== 'photo25d');
+export const PUBLIC_PHOTO_25D_PACKS = SAMPLE_PACKS.filter((p) => p.category === 'photo25d');
 
 const processedCache = new Map<string, string>();
 
@@ -742,6 +888,51 @@ function buildClaudeGirlPreset(): RenderedSamplePack {
   };
 }
 
+interface Photo25dLayerNames {
+  l1Zh: string;
+  l1En: string;
+  l2Zh: string;
+  l2En: string;
+  l3Zh: string;
+  l3En: string;
+  l4Zh: string;
+  l4En: string;
+}
+
+function buildPhoto25dPreset(
+  slug: string,
+  names: Photo25dLayerNames,
+  l4Opacity: number
+): RenderedSamplePack {
+  const makeLayer = (
+    file: string,
+    customNameZh: string,
+    customNameEn: string,
+    scale: number,
+    opacity: number
+  ): SampleLayerPreset => ({
+    url: publicAssetUrl(`photo-25d/${slug}/${file}`),
+    fileName: file,
+    customNameZh,
+    customNameEn,
+    alphaMode: 'none',
+    tolerance: 20,
+    feather: true,
+    scale,
+    offsetX: 0,
+    offsetY: 0,
+    opacity,
+    needsMatting: false,
+  });
+
+  return {
+    l1: makeLayer('l1.webp', names.l1Zh, names.l1En, 1.12, 1),
+    l2: makeLayer('l2.webp', names.l2Zh, names.l2En, 1.19, 1),
+    l3: makeLayer('l3.webp', names.l3Zh, names.l3En, 1.27, 1),
+    l4: makeLayer('l4.webp', names.l4Zh, names.l4En, 1.12, l4Opacity),
+  };
+}
+
 export function getSamplePackPreset(packId: string): RenderedSamplePack {
   if (packId === 'gpt-girl') return buildGptGirlPreset();
   if (packId === 'claude-girl') return buildClaudeGirlPreset();
@@ -749,6 +940,70 @@ export function getSamplePackPreset(packId: string): RenderedSamplePack {
   if (packId === 'gemini-girl') return buildGeminiGirlPreset();
   if (packId === 'deepseek-girl' || packId === 'da-feiyu') return buildDeepSeekGirlPreset();
   if (packId === 'sakura-glass') return renderSakuraGlassPack();
+  if (packId === 'snow-fireworks-25d') {
+    return buildPhoto25dPreset(
+      'snow-fireworks-25d',
+      {
+        l1Zh: 'L1 远景夜空雪山',
+        l1En: 'L1 Snow Night Sky',
+        l2Zh: 'L2 中景烟火冬枝',
+        l2En: 'L2 Fireworks & Twigs',
+        l3Zh: 'L3 人物花束纸伞',
+        l3En: 'L3 Portrait & Parasol',
+        l4Zh: 'L4 近景冬枝雪沫',
+        l4En: 'L4 Snow & Bokeh',
+      },
+      0.88
+    );
+  }
+  if (packId === 'twilight-glance-25d') {
+    return buildPhoto25dPreset(
+      'twilight-glance-25d',
+      {
+        l1Zh: 'L1 远景落日虚化',
+        l1En: 'L1 Sunset Bokeh',
+        l2Zh: 'L2 中景逆光栏杆',
+        l2En: 'L2 Sunlit Railing',
+        l3Zh: 'L3 回眸人物主体',
+        l3En: 'L3 Portrait Hero',
+        l4Zh: 'L4 近景暮光眩斑',
+        l4En: 'L4 Golden Flare',
+      },
+      0.82
+    );
+  }
+  if (packId === 'blinds-afternoon-25d') {
+    return buildPhoto25dPreset(
+      'blinds-afternoon-25d',
+      {
+        l1Zh: 'L1 远景木叶窗墙',
+        l1En: 'L1 Wooden Blinds',
+        l2Zh: 'L2 中景书桌尤克里里',
+        l2En: 'L2 Desk & Ukulele',
+        l3Zh: 'L3 桌畔少女主体',
+        l3En: 'L3 Portrait Hero',
+        l4Zh: 'L4 近景拉绳光雾',
+        l4En: 'L4 Cord & Sunbeams',
+      },
+      0.9
+    );
+  }
+  if (packId === 'cosplay-rooftop-25d') {
+    return buildPhoto25dPreset(
+      'cosplay-rooftop-25d',
+      {
+        l1Zh: 'L1 远景晴空楼体',
+        l1En: 'L1 Rooftop Sky',
+        l2Zh: 'L2 中景天桥护栏',
+        l2En: 'L2 Overpass Railing',
+        l3Zh: 'L3 前景人物主体',
+        l3En: 'L3 Portrait Hero',
+        l4Zh: 'L4 近景光晕尘埃',
+        l4En: 'L4 Sunflare & Dust',
+      },
+      0.85
+    );
+  }
   return buildGptGirlPreset();
 }
 
@@ -788,6 +1043,8 @@ export function buildProjectStateFromSamplePack(
     copy: locale === 'zh' ? { ...meta.copyZh } : { ...meta.copyEn },
     craft: {
       aspectRatio: meta.recommendedAspectRatio ?? '64:100',
+      customWidthMm: meta.recommendedCustomWidthMm,
+      customHeightMm: meta.recommendedCustomHeightMm,
       depth: 1.2,
       radius: 20,
       borderThick: 1.5,
@@ -795,6 +1052,7 @@ export function buildProjectStateFromSamplePack(
       grommet: 'silver',
       fx: meta.recommendedFx,
       livingMotion: true,
+      pureMode: Boolean(meta.recommendedPureMode),
     },
     layers: {
       l1: toLayer('l1'),

@@ -28,8 +28,11 @@ import {
   serializeWorkspaceBackup,
 } from '../utils/resourceStore';
 import {
+  buildProjectStateFromSamplePack,
   getSamplePackPreset,
+  PUBLIC_PHOTO_25D_PACKS,
   resolveProcessedSampleUrl,
+  SAMPLE_PACKS,
 } from '../utils/samplePacks';
 import { ALL_LAYER_KEYS } from './useCardProject';
 
@@ -71,6 +74,49 @@ export function useWorkspaceLibrary({
         if (cancelled) return;
         let nextCards = cards;
         let didMutateCards = false;
+
+        // Publicly auto-seed the 4 curated Real-Photo 2.5D cards on all origins (GitHub Pages + localhost)
+        for (const pack of PUBLIC_PHOTO_25D_PACKS) {
+          const recordId = `card-${pack.id}`;
+          const seedFlagKey = `parapane:public-photo-seed:${pack.id}:v1`;
+
+          let alreadySeeded = false;
+          try {
+            alreadySeeded = window.localStorage.getItem(seedFlagKey) === '1';
+          } catch {
+            alreadySeeded = false;
+          }
+
+          const existing = nextCards.find((c) => c.id === recordId);
+          const hasLegacyLocalUrl = Boolean(
+            existing &&
+              (existing.project.layers.l1?.sourceUrl?.startsWith('/local-library/') ||
+                existing.project.layers.l3?.sourceUrl?.startsWith('/local-library/'))
+          );
+
+          if (!alreadySeeded && (!existing || hasLegacyLocalUrl)) {
+            const seedProject = buildProjectStateFromSamplePack(pack.id, locale);
+            const nowIso = new Date().toISOString();
+            const thumb = await renderCardThumbnail(seedProject);
+            const cardName = locale === 'zh' ? pack.nameZh : pack.nameEn;
+
+            const seededRecord: SavedCardRecord = {
+              id: recordId,
+              name: cardName,
+              createdAt: existing?.createdAt ?? nowIso,
+              updatedAt: nowIso,
+              thumbnailUrl: thumb,
+              project: serializeProject(seedProject),
+            };
+            await saveCardRecord(seededRecord);
+            didMutateCards = true;
+            try {
+              window.localStorage.setItem(seedFlagKey, '1');
+            } catch {
+              // ignore storage quota errors
+            }
+          }
+        }
 
         const isLocalOrigin =
           import.meta.env.DEV ||
@@ -206,11 +252,14 @@ export function useWorkspaceLibrary({
         return;
       }
       const restored = parsed.project;
-      if (restored.samplePackId && !restored.layers.l3.sourceUrl) {
+      if (restored.samplePackId && SAMPLE_PACKS.some((p) => p.id === restored.samplePackId)) {
         const presets = getSamplePackPreset(restored.samplePackId);
         for (const k of ALL_LAYER_KEYS) {
-          restored.layers[k].sourceUrl = presets[k].url;
-          restored.layers[k].processedUrl = await resolveProcessedSampleUrl(presets[k]);
+          const l = restored.layers[k];
+          if (!l.sourceUrl || (!l.sourceUrl.startsWith('data:') && l.sourceUrl !== presets[k].url)) {
+            l.sourceUrl = presets[k].url;
+            l.processedUrl = await resolveProcessedSampleUrl(presets[k]);
+          }
         }
       } else {
         for (const k of ALL_LAYER_KEYS) {

@@ -47,6 +47,8 @@ export interface Translations {
   layers: {
     samplePacksTitle: string;
     samplePacksHint: string;
+    photo25dTitle: string;
+    photo25dHint: string;
     dropHint: string;
     customNameLabel: string;
     customNamePlaceholder: string;
@@ -414,6 +416,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     layers: {
       samplePacksTitle: '内置示范套组',
       samplePacksHint: '离线高清四层透明素材，点选即刻预览 4D 景深',
+      photo25dTitle: '实拍 2.5D 精选',
+      photo25dHint: '纯享四层实景景深 · 一键切换体验',
       dropHint: '拖拽 PNG 至舞台，或 Ctrl+V 粘贴',
       customNameLabel: '自定义图层名称',
       customNamePlaceholder: '留空使用默认名称，例如：发丝飘带 / 魔法阵',
@@ -779,6 +783,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     layers: {
       samplePacksTitle: 'Built-In Sample Packs',
       samplePacksHint: 'Zero-config 4-layer transparent sets for instant 4D preview',
+      photo25dTitle: 'Real-Photo 2.5D',
+      photo25dHint: 'Pure 4-layer photo depth · One-click preview',
       dropHint: 'Drag & drop 1–4 PNGs onto stage, or paste with Ctrl/Cmd+V',
       customNameLabel: 'Custom Layer Name',
       customNamePlaceholder: 'Optional custom role, e.g., Flowing Ribbons / Halo',

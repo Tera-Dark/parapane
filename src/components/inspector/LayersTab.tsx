@@ -19,7 +19,11 @@ import type {
   LayerKey,
   Locale,
 } from '../../types/card';
-import { SAMPLE_PACKS } from '../../utils/samplePacks';
+import {
+  PUBLIC_PHOTO_25D_PACKS,
+  STUDIO_SAMPLE_PACKS,
+  type SamplePackMeta,
+} from '../../utils/samplePacks';
 
 interface LayersTabProps {
   t: Translations;
@@ -65,6 +69,46 @@ export function LayersTab({
     l4: { name: t.layers.l4Name, sub: t.layers.l4Sub },
   };
 
+  const renderPackGrid = (packs: SamplePackMeta[]) => (
+    <div className="grid grid-cols-2 gap-2">
+      {packs.map((pack) => {
+        const active = samplePackId === pack.id;
+        return (
+          <button
+            key={pack.id}
+            type="button"
+            onClick={() => onSelectSamplePack(pack.id)}
+            aria-pressed={active}
+            className={`px-3 py-2.5 rounded-[16px] text-left cursor-pointer ${
+              active
+                ? 'apple-glass-prominent'
+                : 'apple-glass-card text-slate-800 dark:text-slate-100 hover:bg-white/75 dark:hover:bg-white/[0.12]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/60 shadow-xs"
+                style={{ backgroundColor: pack.swatch }}
+              />
+              <span className="text-[11.5px] font-semibold truncate">
+                {locale === 'zh' ? pack.nameZh : pack.nameEn}
+              </span>
+            </div>
+            {(pack.badgeZh || pack.badgeEn) && (
+              <div
+                className={`mt-1 text-[10px] font-mono-code truncate ${
+                  active ? 'opacity-88' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {locale === 'zh' ? pack.badgeZh : pack.badgeEn}
+              </div>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* Built-in Offline Multi-Layer Sample Packs (5 AI-Girls + 1 Botanical) */}
@@ -77,43 +121,20 @@ export function LayersTab({
             {t.layers.samplePacksHint}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {SAMPLE_PACKS.map((pack) => {
-            const active = samplePackId === pack.id;
-            return (
-              <button
-                key={pack.id}
-                type="button"
-                onClick={() => onSelectSamplePack(pack.id)}
-                aria-pressed={active}
-                className={`px-3 py-2.5 rounded-[16px] text-left cursor-pointer ${
-                  active
-                    ? 'apple-glass-prominent'
-                    : 'apple-glass-card text-slate-800 dark:text-slate-100 hover:bg-white/75 dark:hover:bg-white/[0.12]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/60 shadow-xs"
-                    style={{ backgroundColor: pack.swatch }}
-                  />
-                  <span className="text-[11.5px] font-semibold truncate">
-                    {locale === 'zh' ? pack.nameZh : pack.nameEn}
-                  </span>
-                </div>
-                {(pack.badgeZh || pack.badgeEn) && (
-                  <div
-                    className={`mt-1 text-[10px] font-mono-code truncate ${
-                      active ? 'opacity-88' : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {locale === 'zh' ? pack.badgeZh : pack.badgeEn}
-                  </div>
-                )}
-              </button>
-            );
-          })}
+        {renderPackGrid(STUDIO_SAMPLE_PACKS)}
+      </section>
+
+      {/* Public Real-Photo 2.5D Showcase Packs */}
+      <section className="space-y-2.5 pt-3 border-t border-slate-900/8 dark:border-white/10">
+        <div>
+          <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+            {t.layers.photo25dTitle}
+          </h3>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+            {t.layers.photo25dHint}
+          </p>
         </div>
+        {renderPackGrid(PUBLIC_PHOTO_25D_PACKS)}
       </section>
 
       {/* Batch Import Strip */}
