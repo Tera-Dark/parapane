@@ -28,7 +28,7 @@
 - **零 API 锁定**：不硬编码内置接口或特定模型，支持自由接入任意中转站（OpenAI 兼容、Gemini 原生、OpenAI Images 或自定义 HTTP/JSON 代理），让 AI 自主分析构图、规划 4 层景深拆图蓝图、编辑分镜提示词甚至直接编写前后层自定义 SVG 排版。
 - **高透 3mm 亚克力景深**：收紧物理厚度至真实 3mm 浇筑亚克力比例，消除厚砖感与泛白雾层，通过 5 层反向视差（Atropos XY）、独立呼吸微动、光学镀膜与 3D 拆解点选独显，还原清晰通透的裸眼立体透卡效果。
 - **5 款 AI 娘 4 层透明示范展柜**：内置 **GPT · 银龙、Claude · 琥珀、Grok · 猩红、Gemini · 星猫、DeepSeek · 鲸仆** 五位角色的完整 4 层 RGBA 透明拆分素材与 **浮光樱落** 工艺卡，支持统一模型背板水印与一键导出分享。
-- **4D 动态壁纸 & Wallpaper Engine 支持**：支持手机 `9:20` / `9:16` 与桌面 `16:9` 壁纸比例及「一键铺满防露边」纯享工作流；可打包导出 **Wallpaper Engine 4D 壁纸包 (`.zip`)**（含 PC 端网页壁纸与手机版预对齐 4 层 Scene 素材），并提供 **零安装 4D 无缝循环动态视频 (`.mp4/.webm`)** 与 **锁屏景深满屏图 (`.png`)** 适配小米澎湃 OS、华为、OPPO、vivo 与 iPhone。
+- **4D 动态壁纸 & Wallpaper Engine 支持**：内置 `9:20`（`1220×2712` 小米/安卓 ★）、`9:19.5`（`1179×2556` iPhone/华为）、`9:16`（`1080×1920`）、`16:9`（`2560×1440` 电脑 2K ★）、`16:10`（`2560×1600`）与 `21:9`（`3440×1440`）6 种常见设备分辨率模板、**锁屏时钟/桌面任务栏安全区预览参考线**以及 **全屏沉浸试看 (`F`)**；支持一键导出 **Wallpaper Engine 4D 壁纸包 (`.zip`)**、**零安装 `1080×2400 @ 14Mbps` 无缝循环动态视频 (`.mp4/.webm`)** 与 **无边框锁屏景深高清 PNG**。
 - **多作品与素材本地管理**：内置基于浏览器 IndexedDB 的 **作品库** 与 **素材资源库**，无需登录、零云端依赖，支持同时制作与管理多张透卡、纯 PNG 分享图导出与剪贴板复制、分图层独立导出及 300DPI 印刷刀版输出。
 
 ---
@@ -51,7 +51,7 @@ Instead of locking creators into proprietary APIs or rigid presets, ParaPane pro
 | :--- | :--- |
 | **3mm Crystal Acrylic Engine (`L1–L5`) & Pure 3D Mode** | Sleek 3mm optical Z-stack (`-12px` to `+14px`) with Atropos XY counter-parallax, zero milky fog, independent per-layer living micro-motion, mobile gyroscope tilt, 5 gallery lighting scenes, 5 optical coatings, interactive **3D Exploded** click-to-solo inspection (`Space`), and one-click **Pure 3D Mode (`P`)** to hide all overlays/text/coatings in both live preview and PNG exports. |
 | **Frosted-Glass Studio & 4D Showcase (`AI 娘展柜`)** | Apple-inspired translucent frosted-glass TopBar, inspector tabs, and floating cards paired with an opaque high-contrast bottom lighting rail. Browse all 5 AI-girl 4-layer packs (`GPT · 银龙`, `Claude · 琥珀`, `Grok · 猩红`, `Gemini · 星猫`, `DeepSeek · 鲸仆`) in a 4D wall with instant **PNG** sharing per card. |
-| **4D Wallpaper Studio & Zero-Install Mobile** | Built-in `9:20` / `9:16` / `16:9` wallpaper presets with 1-click Pure 3D auto-cover bleed. Export **Wallpaper Engine 4D `.zip`** (PC Web Wallpaper + pre-aligned 14% bleed `L1–L4` PNGs for Android/Xiaomi 2D Scene gyroscope), **Zero-Install Seamless Looping 4D Video (`.mp4 / .webm`)**, and **Borderless Lock-Screen Depth PNG** for HyperOS / HarmonyOS / iOS. |
+| **4D Wallpaper Studio & Zero-Install Mobile** | Built-in **6 device resolution templates** (`9:20` 1220×2712, `9:19.5` 1179×2556, `9:16` 1080×1920, `16:9` 2560×1440, `16:10` 2560×1600, `21:9` 3440×1440) with **Lock-Screen / Taskbar Safe-Zone Preview**, **Fullscreen Immersive Mode (`F`)**, and 1-click Pure 3D auto-cover bleed. Export **Wallpaper Engine 4D `.zip`** (PC Web + pre-aligned 14% bleed `L1–L4` PNGs for Android/Xiaomi 2D Scene gyroscope), **Zero-Install `1080×2400 @ 14Mbps` Looping 4D Video (`.mp4 / .webm`)**, and **Borderless Depth PNG**. |
 | **Pure PNG Sharing & Print Export (`导出 PNG`)** | One-click TopBar & Showcase **PNG** export (`1× / 2× / 3×`), clipboard image copy (`Copy PNG`), individual `L1–L4` transparent layer export, **3mm Bleed Print Die-Cut Proof (`#EC008C`)**, Gallery Scene PNG, and `.parapane.json` project export. |
 | **Zero-Lock-In AI Layering (`AI 拆层`)** | Connect any `OpenAI Chat`, `Gemini Native`, `OpenAI Images`, or `Universal Custom JSON` relay endpoint (credentials stay strictly in page memory). Run the **Autonomous AI 4-Layer Planner** to invent bespoke `parapane.split-plan.v1` blueprints, edit any layer role/prompt, generate individually or in batch, or export offline `prompts.md`. |
 | **Multi-Card Workspace & Asset Vault (`作品库`)** | Local-first browser **IndexedDB** storage for unlimited cards with rendered WebP thumbnails—save (`Ctrl/Cmd + S`), switch, create blank cards, rename, duplicate, search, and export/import full `parapane.workspace.v1` backups. Collect `L1–L4` & SVG assets into the **Reusable Asset Vault** and apply them to any layer with 1 click. |
@@ -82,7 +82,7 @@ ParaPane compiles to a 100% static SPA with zero backend server required. An aut
 # Typecheck
 npm run lint
 
-# Run unit tests (47 tests via tsx / node:test)
+# Run unit tests (48 tests via tsx / node:test)
 npm test
 
 # Standard root production build
@@ -127,6 +127,7 @@ See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for full optical math, Z-plane spec
 | :--- | :--- |
 | `Ctrl/Cmd + S` | Save active card to local Library / 保存当前透卡到作品库 |
 | `P` | Toggle Pure 3D Mode (hide text/coatings/FX) / 切换纯享模式 |
+| `F` | Toggle Fullscreen Immersive Preview / 切换全屏沉浸试看 |
 | `Space` | Toggle 3D Exploded Layer Inspection / 切换 3D 图层拆解 |
 | `1` – `5` | Switch Ambient Gallery Lighting Scene / 切换环境光影场景 |
 | `R` | Reset 4D Camera Tilt / 重置视角 |

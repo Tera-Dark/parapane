@@ -69,7 +69,7 @@ export function ExportModal({
   onSaveProjectJson,
   onTriggerImportProject,
 }: ExportModalProps) {
-  const [scale, setScale] = useState<1 | 2 | 3>(2);
+  const [scale, setScale] = useState<1 | 2 | 3>(3);
   const [tab, setTab] = useState<'wallpaper' | 'card'>(initialTab);
   const [wpTarget, setWpTarget] = useState<WallpaperTargetPreset>(() =>
     defaultTargetFromAspect(activeAspectRatio)

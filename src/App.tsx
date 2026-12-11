@@ -227,6 +227,17 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'p') {
         e.preventDefault();
         handleTogglePureMode();
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        try {
+          if (document.fullscreenElement) {
+            void document.exitFullscreen?.();
+          } else {
+            void document.getElementById('stage')?.requestFullscreen?.();
+          }
+        } catch {
+          // ignore fullscreen errors
+        }
       } else if (e.key.toLowerCase() === 'r') {
         setResetSignal((n) => n + 1);
         showToast(t.toasts.viewReset);
@@ -521,8 +532,8 @@ export default function App() {
         }}
         onQuickExportPng={() => {
           void handleExportAction(
-            () => exportShareCardPNG(project, 2),
-            `2× ${t.exportModal.shareTitle}`
+            () => exportShareCardPNG(project, 3),
+            `3× ${t.exportModal.shareTitle}`
           );
         }}
         onCycleScene={handleCycleScene}

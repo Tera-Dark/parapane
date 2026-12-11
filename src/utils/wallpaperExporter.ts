@@ -61,7 +61,7 @@ export function resolveWallpaperDimensions(
 export function computeVideoEncodeDimensions(
   width: number,
   height: number,
-  maxLongEdge = 1920
+  maxLongEdge = 2400
 ): { width: number; height: number } {
   const safeW = Math.max(2, Math.round(width));
   const safeH = Math.max(2, Math.round(height));
@@ -514,6 +514,8 @@ export async function renderFullBleedWallpaperCanvas(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const pure = options.forcePureMode ?? Boolean(state.craft.pureMode);
   const autoCover = options.autoCover ?? true;
 
@@ -616,6 +618,8 @@ export async function exportWallpaperEnginePackage(
     layerCanvas.width = bleedW;
     layerCanvas.height = bleedH;
     const lctx = layerCanvas.getContext('2d')!;
+    lctx.imageSmoothingEnabled = true;
+    lctx.imageSmoothingQuality = 'high';
     const { drawW, drawH } = computeLayerDrawRect(
       item.key,
       dims.width,
@@ -637,18 +641,21 @@ export async function exportWallpaperEnginePackage(
     onProgress?.(18 + Math.round(((i + 1) / Math.max(1, rasters.length)) * 52));
   }
 
-  // Generate Wallpaper Engine preview thumbnail (max 512px wide)
+  // Generate crisp Wallpaper Engine preview cover (max 960px long edge)
   const previewCanvas = await renderFullBleedWallpaperCanvas(state, dims.width, dims.height, {
     autoCover: true,
   });
-  const pScale = Math.min(1, 512 / Math.max(dims.width, dims.height));
+  const pScale = Math.min(1, 960 / Math.max(dims.width, dims.height));
   const thumbCanvas = document.createElement('canvas');
   thumbCanvas.width = Math.max(1, Math.round(dims.width * pScale));
   thumbCanvas.height = Math.max(1, Math.round(dims.height * pScale));
-  thumbCanvas.getContext('2d')!.drawImage(previewCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+  const tctx = thumbCanvas.getContext('2d')!;
+  tctx.imageSmoothingEnabled = true;
+  tctx.imageSmoothingQuality = 'high';
+  tctx.drawImage(previewCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
   entries.push({
     name: 'preview.jpg',
-    data: await canvasToUint8Array(thumbCanvas, 'image/jpeg', 0.9),
+    data: await canvasToUint8Array(thumbCanvas, 'image/jpeg', 0.94),
   });
   onProgress?.(82);
 
@@ -713,11 +720,13 @@ export async function exportLoopingVideoWallpaper(
   }
 
   const rawDims = resolveWallpaperDimensions(state, target);
-  const dims = computeVideoEncodeDimensions(rawDims.width, rawDims.height, 1920);
+  const dims = computeVideoEncodeDimensions(rawDims.width, rawDims.height, 2400);
   const canvas = document.createElement('canvas');
   canvas.width = dims.width;
   canvas.height = dims.height;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const rasters = await loadVisibleRasters(state);
   const pure = Boolean(state.craft.pureMode);
@@ -741,7 +750,7 @@ export async function exportLoopingVideoWallpaper(
   const stream = canvas.captureStream(fps);
   const recorder = new MediaRecorder(stream, {
     mimeType: chosen.mimeType,
-    videoBitsPerSecond: 8_000_000,
+    videoBitsPerSecond: 14_000_000,
   });
 
   const chunks: BlobPart[] = [];

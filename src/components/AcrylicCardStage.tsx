@@ -1,4 +1,4 @@
-import { ImagePlus, RotateCcw, Sparkles } from 'lucide-react';
+import { ImagePlus, Maximize2, Minimize2, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { CardProjectState, ExplodedLayerId, SceneId } from '../types/card';
@@ -61,7 +61,9 @@ export function AcrylicCardStage({
   onBackdropClick,
 }: AcrylicCardStageProps) {
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const stageRef = useRef<HTMLElement>(null);
   const cardWrapperRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const opticalRef = useRef<HTMLDivElement>(null);
@@ -122,6 +124,27 @@ export function AcrylicCardStage({
     document.documentElement.style.setProperty('--card-radius', `${state.craft.radius}px`);
     document.documentElement.style.setProperty('--border-thick', `${state.craft.borderThick}px`);
   }, [state.craft.radius, state.craft.borderThick]);
+
+  // Sync fullscreen state when exited via Esc or browser chrome
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.();
+      } else {
+        void stageRef.current?.requestFullscreen?.();
+      }
+    } catch {
+      // Ignore fullscreen denial in restricted contexts
+    }
+  };
 
   // 60FPS Spring-Damped 5-Plane 4D Physics Loop (zero React re-renders per frame)
   useEffect(() => {
@@ -322,6 +345,14 @@ export function AcrylicCardStage({
 
   const cardWidthStyle = useMemo(() => {
     const ratio = spec.widthRatio / spec.heightRatio;
+    if (isFullscreen) {
+      if (ratio >= 2.1) return 'min(90vw, 860px, calc(76dvh * 2.3333))';
+      if (ratio >= 1.5) return 'min(88vw, 780px, calc(80dvh * 1.7778))';
+      if (ratio >= 1.15) return 'min(84vw, 560px)';
+      if (ratio >= 0.92) return 'min(80vw, 480px)';
+      if (ratio >= 0.72) return 'min(78vw, 440px)';
+      return `min(78vw, calc(84dvh * ${ratio.toFixed(4)}), 420px)`;
+    }
     if (ratio >= 2.1) return 'min(86vw, 620px, calc(60dvh * 2.3333))';
     if (ratio >= 1.5) return 'min(82vw, 560px, calc(66dvh * 1.7778))';
     if (ratio >= 1.15) return 'min(78vw, 440px)';
@@ -329,7 +360,7 @@ export function AcrylicCardStage({
     if (ratio >= 0.72) return 'min(72vw, 340px)';
     if (ratio >= 0.58) return 'min(70vw, 324px)';
     return `min(66vw, calc(72dvh * ${ratio.toFixed(4)}), 310px)`;
-  }, [spec.widthRatio, spec.heightRatio]);
+  }, [spec.widthRatio, spec.heightRatio, isFullscreen]);
 
   const l1 = state.layers.l1;
   const l2 = state.layers.l2;
@@ -357,6 +388,7 @@ export function AcrylicCardStage({
 
   return (
     <main
+      ref={stageRef}
       id="stage"
       data-testid="card-stage"
       data-exploded={exploded ? 'true' : 'false'}
@@ -834,6 +866,20 @@ export function AcrylicCardStage({
           className="ml-0.5 w-7 h-7 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-900/8 dark:hover:bg-white/12 transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={handleToggleFullscreen}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? t.actions.exitFullscreen : t.actions.fullscreen}
+          title={`${isFullscreen ? t.actions.exitFullscreen : t.actions.fullscreen} (F)`}
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-900/8 dark:hover:bg-white/12 transition-colors cursor-pointer"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
         </button>
       </div>
     </main>

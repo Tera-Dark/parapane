@@ -45,15 +45,22 @@ test('resolveWallpaperDimensions returns exact mainstream phone and desktop pixe
 });
 
 test('computeVideoEncodeDimensions caps long edge cleanly with even H.264-safe integers', () => {
-  const phone = computeVideoEncodeDimensions(1220, 2712, 1920);
-  assert.equal(phone.height, 1920);
-  assert.equal(phone.width % 2, 0);
-  assert.ok(phone.width >= 862 && phone.width <= 866);
+  // Default 2400px long-edge cap preserves 1080×2400 phone 9:20 clarity
+  const phone2k = computeVideoEncodeDimensions(1220, 2712);
+  assert.equal(phone2k.height, 2400);
+  assert.equal(phone2k.width % 2, 0);
+  assert.equal(phone2k.width, 1080);
 
-  const ultrawide = computeVideoEncodeDimensions(3440, 1440, 1920);
-  assert.equal(ultrawide.width, 1920);
+  const ultrawide = computeVideoEncodeDimensions(3440, 1440);
+  assert.equal(ultrawide.width, 2400);
   assert.equal(ultrawide.height % 2, 0);
-  assert.ok(ultrawide.height >= 802 && ultrawide.height <= 806);
+  assert.ok(ultrawide.height >= 1002 && ultrawide.height <= 1006);
+
+  // Explicit 1920px cap works as requested
+  const phoneFhd = computeVideoEncodeDimensions(1220, 2712, 1920);
+  assert.equal(phoneFhd.height, 1920);
+  assert.equal(phoneFhd.width % 2, 0);
+  assert.ok(phoneFhd.width >= 862 && phoneFhd.width <= 866);
 });
 
 test('computeSeamlessLoopTilt wraps cleanly at progress 0 and 1 for glitch-free loops', () => {

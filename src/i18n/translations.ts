@@ -12,6 +12,8 @@ export interface Translations {
     pureMode: string;
     pureModeTooltip: string;
     resetView: string;
+    fullscreen: string;
+    exitFullscreen: string;
     undo: string;
     redo: string;
     export: string;
@@ -377,6 +379,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pureMode: '纯享模式',
       pureModeTooltip: '一键隐藏文字、粒子与镀膜，纯享原始 3D 景深 (P)',
       resetView: '重置视角',
+      fullscreen: '全屏沉浸试看',
+      exitFullscreen: '退出全屏试看',
       undo: '撤销',
       redo: '重做',
       export: '导出',
@@ -498,7 +502,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       },
       livingMotion: '图层呼吸微动',
       shortcutsTitle: '快捷键',
-      shortcutsHint: 'Space 拆解 · P 纯享 · Ctrl+S 保存 · 1–5 场景 · R 复位',
+      shortcutsHint: 'Space 拆解 · P 纯享 · F 全屏 · Ctrl+S 保存 · 1–5 场景 · R 复位',
     },
     library: {
       title: '透卡作品库与资源管理',
@@ -740,6 +744,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pureMode: 'Pure 3D',
       pureModeTooltip: 'Hide text, particles & foil for pure 3D depth (P)',
       resetView: 'Reset View',
+      fullscreen: 'Fullscreen Preview',
+      exitFullscreen: 'Exit Fullscreen',
       undo: 'Undo',
       redo: 'Redo',
       export: 'Export',
@@ -861,7 +867,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       },
       livingMotion: 'Living Micro-Motion',
       shortcutsTitle: 'Shortcuts',
-      shortcutsHint: 'Space Explode · P Pure · Ctrl+S Save · 1–5 Scene · R Reset',
+      shortcutsHint: 'Space Explode · P Pure · F Fullscreen · Ctrl+S Save · 1–5 Scene · R Reset',
     },
     library: {
       title: 'Card Workspace & Asset Vault',

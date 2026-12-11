@@ -69,6 +69,8 @@ export async function renderCardCanvas(
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   ctx.save();
   ctx.beginPath();
@@ -188,6 +190,8 @@ export async function renderShareCardCanvas(
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const isDark = state.scene === 'abyss';
   const bgGrad = ctx.createLinearGradient(0, 0, outW, outH);
@@ -321,6 +325,8 @@ export async function exportPrintDieCutPNG(
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   // White print proof backdrop
   ctx.fillStyle = '#FFFFFF';
@@ -397,6 +403,8 @@ export async function exportGalleryScenePNG(
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   const sc = state.scene;
   if (sc === 'blinds') {
