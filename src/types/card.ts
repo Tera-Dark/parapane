@@ -12,9 +12,23 @@ export type AspectRatioId =
   | '3:4'
   | '1:1'
   | '9:20'
+  | '9:19.5'
   | '9:16'
   | '16:9'
+  | '16:10'
+  | '21:9'
   | 'custom';
+
+export function isWallpaperAspect(ratio: AspectRatioId): boolean {
+  return (
+    ratio === '9:20' ||
+    ratio === '9:19.5' ||
+    ratio === '9:16' ||
+    ratio === '16:9' ||
+    ratio === '16:10' ||
+    ratio === '21:9'
+  );
+}
 
 export type LayerKey = 'l1' | 'l2' | 'l3' | 'l4';
 
@@ -233,9 +247,19 @@ export const ASPECT_RATIOS: Record<Exclude<AspectRatioId, 'custom'>, AspectRatio
     heightRatio: 20,
     viewBoxW: 270,
     viewBoxH: 600,
-    exportW: 1080,
-    exportH: 2400,
-    mmLabel: '1080 × 2400 px',
+    exportW: 1220,
+    exportH: 2712,
+    mmLabel: '1220 × 2712 px',
+  },
+  '9:19.5': {
+    id: '9:19.5',
+    widthRatio: 9,
+    heightRatio: 19.5,
+    viewBoxW: 270,
+    viewBoxH: 585,
+    exportW: 1179,
+    exportH: 2556,
+    mmLabel: '1179 × 2556 px',
   },
   '9:16': {
     id: '9:16',
@@ -253,9 +277,29 @@ export const ASPECT_RATIOS: Record<Exclude<AspectRatioId, 'custom'>, AspectRatio
     heightRatio: 9,
     viewBoxW: 480,
     viewBoxH: 270,
-    exportW: 1920,
-    exportH: 1080,
-    mmLabel: '1920 × 1080 px',
+    exportW: 2560,
+    exportH: 1440,
+    mmLabel: '2560 × 1440 px',
+  },
+  '16:10': {
+    id: '16:10',
+    widthRatio: 16,
+    heightRatio: 10,
+    viewBoxW: 480,
+    viewBoxH: 300,
+    exportW: 2560,
+    exportH: 1600,
+    mmLabel: '2560 × 1600 px',
+  },
+  '21:9': {
+    id: '21:9',
+    widthRatio: 21,
+    heightRatio: 9,
+    viewBoxW: 525,
+    viewBoxH: 225,
+    exportW: 3440,
+    exportH: 1440,
+    mmLabel: '3440 × 1440 px',
   },
 };
 

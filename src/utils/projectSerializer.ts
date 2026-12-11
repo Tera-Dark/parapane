@@ -12,7 +12,19 @@ import type {
 const VALID_SCENES: SceneId[] = ['blinds', 'abyss', 'lighttable', 'concrete', 'botanical'];
 const VALID_TEMPLATES: TemplateId[] = ['specimen', 'magazine', 'ticket', 'journal', 'polaroid', 'minimal'];
 const VALID_COATINGS: CoatingId[] = ['holo', 'clear', 'glitter', 'gold', 'prism'];
-const VALID_ASPECTS: AspectRatioId[] = ['64:100', '2:3', '3:4', '1:1', '9:20', '9:16', '16:9', 'custom'];
+const VALID_ASPECTS: AspectRatioId[] = [
+  '64:100',
+  '2:3',
+  '3:4',
+  '1:1',
+  '9:20',
+  '9:19.5',
+  '9:16',
+  '16:9',
+  '16:10',
+  '21:9',
+  'custom',
+];
 const VALID_FX = ['none', 'fairy_motes', 'stars', 'embers', 'rain'] as const;
 
 export const PROJECT_SCHEMA = 'parapane.project.v1' as const;

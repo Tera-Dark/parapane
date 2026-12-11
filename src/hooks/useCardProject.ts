@@ -478,7 +478,10 @@ export function useCardProject(
   );
 
   const handleApplyWallpaperWorkflow = useCallback(
-    async (targetRatio?: '9:20' | '9:16' | '16:9', fitCoverOnly = false) => {
+    async (
+      targetRatio?: '9:20' | '9:19.5' | '9:16' | '16:9' | '16:10' | '21:9',
+      fitCoverOnly = false
+    ) => {
       const current = projectRef.current;
       const effectiveRatio = fitCoverOnly ? current.craft.aspectRatio : targetRatio ?? '9:20';
       const spec =

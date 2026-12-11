@@ -22,7 +22,7 @@ import type {
   Locale,
   RelayApiProfile,
 } from './types/card';
-import { SCENE_META } from './types/card';
+import { isWallpaperAspect, SCENE_META } from './types/card';
 import { mountParaPaneAgentBridge } from './utils/agentBridge';
 import {
   copyCardPNGToClipboard,
@@ -68,6 +68,7 @@ export default function App() {
   const [desktopTab, setDesktopTab] = useState<InspectorTab>('layers');
   const [mobileTab, setMobileTab] = useState<InspectorTab | null>(null);
   const [exploded, setExploded] = useState(false);
+  const [showSafeZone, setShowSafeZone] = useState(false);
   const [focusedLayer, setFocusedLayer] = useState<ExplodedLayerId | null>(null);
   const [gyroEnabled, setGyroEnabled] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -476,8 +477,10 @@ export default function App() {
             t={t}
             craft={project.craft}
             gyroEnabled={gyroEnabled}
+            showSafeZone={showSafeZone}
             onUpdateCraft={handleUpdateCraft}
             onToggleGyro={handleToggleGyro}
+            onToggleSafeZone={() => setShowSafeZone((prev) => !prev)}
             onApplyWallpaperWorkflow={(ratio, fitOnly) => {
               void handleApplyWallpaperWorkflow(ratio, fitOnly);
             }}
@@ -537,8 +540,7 @@ export default function App() {
         onToggleLocale={() => setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'))}
         onOpenExport={() => {
           setMobileTab(null);
-          const isWallpaperRatio = ['9:20', '9:16', '16:9'].includes(project.craft.aspectRatio);
-          setExportInitialTab(isWallpaperRatio ? 'wallpaper' : 'card');
+          setExportInitialTab(isWallpaperAspect(project.craft.aspectRatio) ? 'wallpaper' : 'card');
           setExportOpen(true);
         }}
       />
@@ -560,6 +562,7 @@ export default function App() {
           t={t}
           state={project}
           exploded={exploded}
+          showSafeZone={showSafeZone}
           focusedLayer={focusedLayer}
           gyroEnabled={gyroEnabled}
           mobileSheetOpen={Boolean(mobileTab)}

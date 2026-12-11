@@ -25,6 +25,7 @@ interface AcrylicCardStageProps {
   t: Translations;
   state: CardProjectState;
   exploded: boolean;
+  showSafeZone?: boolean;
   focusedLayer: ExplodedLayerId | null;
   gyroEnabled: boolean;
   mobileSheetOpen: boolean;
@@ -46,6 +47,7 @@ export function AcrylicCardStage({
   t,
   state,
   exploded,
+  showSafeZone = false,
   focusedLayer,
   gyroEnabled,
   mobileSheetOpen,
@@ -320,6 +322,7 @@ export function AcrylicCardStage({
 
   const cardWidthStyle = useMemo(() => {
     const ratio = spec.widthRatio / spec.heightRatio;
+    if (ratio >= 2.1) return 'min(86vw, 620px, calc(60dvh * 2.3333))';
     if (ratio >= 1.5) return 'min(82vw, 560px, calc(66dvh * 1.7778))';
     if (ratio >= 1.15) return 'min(78vw, 440px)';
     if (ratio >= 0.92) return 'min(72vw, 360px)';
@@ -725,6 +728,59 @@ export function AcrylicCardStage({
                     <div ref={opticalRef} className={`optical-layer coat-${state.coating}`} />
                     <div ref={frontGlassRef} className="acrylic-front-glass" />
                   </>
+                )}
+                {showSafeZone && !exploded && (
+                  <div
+                    aria-hidden="true"
+                    data-testid="safe-zone-overlay"
+                    className="absolute inset-0 pointer-events-none select-none overflow-hidden"
+                  >
+                    {spec.widthRatio < spec.heightRatio ? (
+                      <>
+                        {/* Phone Status Bar */}
+                        <div className="absolute top-[2.6%] left-[7%] right-[7%] flex items-center justify-between text-[8px] font-semibold text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+                          <span>5G</span>
+                          <div className="w-10 h-1.5 rounded-full bg-black/55 border border-white/20" />
+                          <span>92%</span>
+                        </div>
+                        {/* Lock-Screen Clock Safe Zone */}
+                        <div className="absolute top-[9.5%] left-[12%] right-[12%] py-2 rounded-2xl border border-dashed border-white/55 bg-slate-950/18 backdrop-blur-[2px] flex flex-col items-center text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]">
+                          <span className="text-[8.5px] font-medium opacity-90 tracking-wide">
+                            12月11日 星期五
+                          </span>
+                          <span className="font-mono-code text-[30px] leading-none font-bold tracking-tight mt-0.5">
+                            09:41
+                          </span>
+                        </div>
+                        {/* Bottom Quick Actions & Home Bar */}
+                        <div className="absolute bottom-[4.2%] left-[9%] right-[9%] flex items-center justify-between">
+                          <div className="w-5 h-5 rounded-full bg-slate-950/35 border border-white/40" />
+                          <div className="w-5 h-5 rounded-full bg-slate-950/35 border border-white/40" />
+                        </div>
+                        <div className="absolute bottom-[1.8%] left-1/2 -translate-x-1/2 w-[30%] h-1 rounded-full bg-white/70 shadow-sm" />
+                      </>
+                    ) : (
+                      <>
+                        {/* Desktop Left Icon Safe Strip */}
+                        <div className="absolute top-[6%] bottom-[13%] left-[2.5%] w-[9%] rounded-lg border border-dashed border-white/45 bg-slate-950/15 flex flex-col items-center gap-2 pt-2">
+                          <div className="w-3 h-3 rounded bg-white/45" />
+                          <div className="w-3 h-3 rounded bg-white/45" />
+                          <div className="w-3 h-3 rounded bg-white/45" />
+                        </div>
+                        {/* Bottom Windows/macOS Taskbar Safe Bar */}
+                        <div className="absolute bottom-0 inset-x-0 h-[9%] border-t border-dashed border-white/55 bg-slate-950/32 backdrop-blur-[2px] px-3 flex items-center justify-between text-white">
+                          <div className="w-3 h-3 rounded-sm bg-white/55" />
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-3 h-3 rounded-sm bg-white/65" />
+                            <div className="w-3 h-3 rounded-sm bg-white/65" />
+                            <div className="w-3 h-3 rounded-sm bg-white/65" />
+                            <div className="w-3 h-3 rounded-sm bg-white/65" />
+                          </div>
+                          <span className="font-mono-code text-[8px] font-medium opacity-90">09:41</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

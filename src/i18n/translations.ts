@@ -103,12 +103,14 @@ export interface Translations {
     aspectRatio: string;
     wallpaperRatiosLabel: string;
     ratioPhone209Tag: string;
+    ratioPhone195Tag: string;
     ratioPhone169Tag: string;
     ratioDesktop169Tag: string;
+    ratioDesktop1610Tag: string;
+    ratioDesktop219Tag: string;
     wallpaperWorkflowTitle: string;
     wallpaperWorkflowDesc: string;
-    phoneWallpaperModeBtn: string;
-    desktopWallpaperModeBtn: string;
+    safeZoneBtn: string;
     fitCoverBtn: string;
     openWallpaperExportBtn: string;
     customRatio: string;
@@ -236,8 +238,11 @@ export interface Translations {
     tabCard: string;
     wallpaperTargetLabel: string;
     targetPhone209: string;
+    targetPhone195: string;
     targetPhone169: string;
     targetDesktop169: string;
+    targetDesktop1610: string;
+    targetDesktop219: string;
     targetCurrent: string;
     weTitle: string;
     weBadge: string;
@@ -461,14 +466,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     craft: {
       aspectRatio: '透卡尺寸比例',
-      wallpaperRatiosLabel: '壁纸画幅（手机 / 电脑）',
-      ratioPhone209Tag: '手机全面屏',
-      ratioPhone169Tag: '竖屏壁纸',
-      ratioDesktop169Tag: '电脑横屏',
+      wallpaperRatiosLabel: '常用设备壁纸分辨率模板（点击即预览）',
+      ratioPhone209Tag: '小米/安卓 ★',
+      ratioPhone195Tag: 'iPhone/华为',
+      ratioPhone169Tag: '标准竖屏',
+      ratioDesktop169Tag: '电脑 2K ★',
+      ratioDesktop1610Tag: '笔记本 16:10',
+      ratioDesktop219Tag: '带鱼屏',
       wallpaperWorkflowTitle: '4D 动态壁纸快捷工作流',
-      wallpaperWorkflowDesc: '一键切换壁纸比例、开启纯享模式并自动缩放铺满防露边',
-      phoneWallpaperModeBtn: '手机全面屏 9:20',
-      desktopWallpaperModeBtn: '电脑桌面 16:9',
+      wallpaperWorkflowDesc: '切换设备模板即自动开启纯享模式并计算 14% 视差铺满缩放，可叠加安全区核对遮挡',
+      safeZoneBtn: '安全区参考线',
       fitCoverBtn: '一键铺满防露边',
       openWallpaperExportBtn: '导出 4D 壁纸 / 动态视频',
       customRatio: '自定义',
@@ -595,10 +602,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       tabWallpaper: '4D 壁纸',
       tabCard: '透卡 PNG 与工程',
       wallpaperTargetLabel: '目标设备画幅',
-      targetPhone209: '手机 9:20',
-      targetPhone169: '竖屏 9:16',
-      targetDesktop169: '电脑 16:9',
-      targetCurrent: '当前画幅',
+      targetPhone209: '小米/安卓 9:20',
+      targetPhone195: 'iPhone/华为 9:19.5',
+      targetPhone169: '标准竖屏 9:16',
+      targetDesktop169: '电脑 2K 16:9',
+      targetDesktop1610: '笔记本 16:10',
+      targetDesktop219: '带鱼屏 21:9',
+      targetCurrent: '沿用当前画幅',
       weTitle: 'Wallpaper Engine 4D 壁纸包 (.zip)',
       weBadge: 'PC + 手机 WE',
       weDesc: '含 PC 版一键导入离线 4D 网页壁纸（鼠标视差+粒子+右侧参数调节）与预对齐 14% 出血 4 层素材包（30秒导入手机端 Scene 陀螺仪）',
@@ -819,14 +829,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     craft: {
       aspectRatio: 'Card Dimensions',
-      wallpaperRatiosLabel: 'Wallpaper Formats (Phone / Desktop)',
-      ratioPhone209Tag: 'Phone Full',
-      ratioPhone169Tag: 'Phone Tall',
-      ratioDesktop169Tag: 'Desktop',
+      wallpaperRatiosLabel: 'Device Wallpaper Resolutions (Live Preview)',
+      ratioPhone209Tag: 'Xiaomi / Android ★',
+      ratioPhone195Tag: 'iPhone / Pro',
+      ratioPhone169Tag: 'FHD Vertical',
+      ratioDesktop169Tag: 'PC 2K QHD ★',
+      ratioDesktop1610Tag: 'Laptop 16:10',
+      ratioDesktop219Tag: 'Ultrawide',
       wallpaperWorkflowTitle: '4D Wallpaper Quick Workflow',
-      wallpaperWorkflowDesc: 'One click to set wallpaper ratio, Pure 3D Mode, and auto-cover overscan',
-      phoneWallpaperModeBtn: 'Phone 9:20',
-      desktopWallpaperModeBtn: 'Desktop 16:9',
+      wallpaperWorkflowDesc: 'Auto-applies Pure 3D Mode + 14% bleed fit; toggle Safe-Zone to check clock/taskbar clearance',
+      safeZoneBtn: 'Safe-Zone Guide',
       fitCoverBtn: 'Auto-Cover Bleed',
       openWallpaperExportBtn: 'Export 4D Wallpaper / Live Video',
       customRatio: 'Custom',
@@ -953,10 +965,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       tabWallpaper: '4D Wallpaper',
       tabCard: 'Card PNG & JSON',
       wallpaperTargetLabel: 'Target Screen',
-      targetPhone209: 'Phone 9:20',
-      targetPhone169: 'Tall 9:16',
-      targetDesktop169: 'PC 16:9',
-      targetCurrent: 'Current',
+      targetPhone209: 'Android 9:20',
+      targetPhone195: 'iPhone 9:19.5',
+      targetPhone169: 'FHD 9:16',
+      targetDesktop169: 'PC 2K 16:9',
+      targetDesktop1610: 'Laptop 16:10',
+      targetDesktop219: 'Wide 21:9',
+      targetCurrent: 'Current Ratio',
       weTitle: 'Wallpaper Engine 4D Package (.zip)',
       weBadge: 'PC + Mobile WE',
       weDesc: 'Includes ready-to-open PC 4D Web Wallpaper (live right-panel controls & particles) plus pre-aligned 14% bleed L1–L4 PNGs for 30s Mobile Scene gyroscope setup',

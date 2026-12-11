@@ -1,27 +1,41 @@
-import { Monitor, Smartphone, Sparkles } from 'lucide-react';
+import { Eye, Monitor, Smartphone, Sparkles } from 'lucide-react';
 import type { Translations } from '../../i18n/translations';
 import type { AspectRatioId, CardCraft, ParticleFxId } from '../../types/card';
 import { ASPECT_RATIOS } from '../../types/card';
+
+type WallpaperRatioId = '9:20' | '9:19.5' | '9:16' | '16:9' | '16:10' | '21:9';
 
 interface CraftTabProps {
   t: Translations;
   craft: CardCraft;
   gyroEnabled: boolean;
+  showSafeZone: boolean;
   onUpdateCraft: (patch: Partial<CardCraft>) => void;
   onToggleGyro: () => void;
-  onApplyWallpaperWorkflow: (targetRatio?: '9:20' | '9:16' | '16:9', fitCoverOnly?: boolean) => void;
+  onToggleSafeZone: () => void;
+  onApplyWallpaperWorkflow: (targetRatio?: WallpaperRatioId, fitCoverOnly?: boolean) => void;
   onOpenWallpaperExport: () => void;
 }
 
 const CARD_ASPECT_LIST: AspectRatioId[] = ['64:100', '2:3', '3:4', '1:1', 'custom'];
 const WALLPAPER_ASPECT_LIST: {
-  id: '9:20' | '9:16' | '16:9';
+  id: WallpaperRatioId;
+  dimsLabel: string;
   icon: typeof Smartphone;
-  tagKey: 'ratioPhone209Tag' | 'ratioPhone169Tag' | 'ratioDesktop169Tag';
+  tagKey:
+    | 'ratioPhone209Tag'
+    | 'ratioPhone195Tag'
+    | 'ratioPhone169Tag'
+    | 'ratioDesktop169Tag'
+    | 'ratioDesktop1610Tag'
+    | 'ratioDesktop219Tag';
 }[] = [
-  { id: '9:20', icon: Smartphone, tagKey: 'ratioPhone209Tag' },
-  { id: '9:16', icon: Smartphone, tagKey: 'ratioPhone169Tag' },
-  { id: '16:9', icon: Monitor, tagKey: 'ratioDesktop169Tag' },
+  { id: '9:20', dimsLabel: '1220×2712', icon: Smartphone, tagKey: 'ratioPhone209Tag' },
+  { id: '9:19.5', dimsLabel: '1179×2556', icon: Smartphone, tagKey: 'ratioPhone195Tag' },
+  { id: '9:16', dimsLabel: '1080×1920', icon: Smartphone, tagKey: 'ratioPhone169Tag' },
+  { id: '16:9', dimsLabel: '2560×1440', icon: Monitor, tagKey: 'ratioDesktop169Tag' },
+  { id: '16:10', dimsLabel: '2560×1600', icon: Monitor, tagKey: 'ratioDesktop1610Tag' },
+  { id: '21:9', dimsLabel: '3440×1440', icon: Monitor, tagKey: 'ratioDesktop219Tag' },
 ];
 const FX_LIST: ParticleFxId[] = ['none', 'fairy_motes', 'stars', 'embers', 'rain'];
 
@@ -29,8 +43,10 @@ export function CraftTab({
   t,
   craft,
   gyroEnabled,
+  showSafeZone,
   onUpdateCraft,
   onToggleGyro,
+  onToggleSafeZone,
   onApplyWallpaperWorkflow,
   onOpenWallpaperExport,
 }: CraftTabProps) {
@@ -116,13 +132,13 @@ export function CraftTab({
           </div>
         )}
 
-        {/* Wallpaper Format Selector */}
+        {/* Wallpaper Format Selector (6 Mainstream Templates) */}
         <div className="pt-1 space-y-1.5">
           <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
             {t.craft.wallpaperRatiosLabel}
           </span>
           <div className="grid grid-cols-3 gap-1.5">
-            {WALLPAPER_ASPECT_LIST.map(({ id, icon: Icon, tagKey }) => {
+            {WALLPAPER_ASPECT_LIST.map(({ id, dimsLabel, icon: Icon, tagKey }) => {
               const active = craft.aspectRatio === id;
               return (
                 <button
@@ -130,7 +146,7 @@ export function CraftTab({
                   type="button"
                   onClick={() => onApplyWallpaperWorkflow(id, false)}
                   aria-pressed={active}
-                  className={`py-2 px-2 rounded-[14px] text-center cursor-pointer transition-all ${
+                  className={`py-2 px-1.5 rounded-[14px] text-center cursor-pointer transition-all ${
                     active
                       ? 'apple-glass-prominent'
                       : 'apple-glass-card text-slate-800 dark:text-slate-200 hover:bg-white/75 dark:hover:bg-white/[0.12]'
@@ -140,7 +156,10 @@ export function CraftTab({
                     <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>{id}</span>
                   </div>
-                  <div className="text-[9.5px] opacity-75 mt-0.5 truncate">{t.craft[tagKey]}</div>
+                  <div className="font-mono-code text-[9px] opacity-80 mt-0.5 truncate">
+                    {dimsLabel}
+                  </div>
+                  <div className="text-[9px] opacity-70 truncate">{t.craft[tagKey]}</div>
                 </button>
               );
             })}
@@ -163,25 +182,24 @@ export function CraftTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => onApplyWallpaperWorkflow('9:20', false)}
-              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
+              aria-pressed={showSafeZone}
+              onClick={onToggleSafeZone}
+              className={`h-8 px-2.5 rounded-full text-[11px] font-medium flex items-center justify-center gap-1.5 truncate cursor-pointer ${
+                showSafeZone
+                  ? 'apple-glass-prominent'
+                  : 'apple-glass-pill text-slate-800 dark:text-slate-100'
+              }`}
             >
-              {t.craft.phoneWallpaperModeBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => onApplyWallpaperWorkflow('16:9', false)}
-              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
-            >
-              {t.craft.desktopWallpaperModeBtn}
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.craft.safeZoneBtn}</span>
             </button>
             <button
               type="button"
               onClick={() => onApplyWallpaperWorkflow(undefined, true)}
-              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
+              className="h-8 px-2.5 rounded-full apple-glass-pill text-[11px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
             >
               {t.craft.fitCoverBtn}
             </button>

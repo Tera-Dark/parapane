@@ -40,7 +40,10 @@ interface ExportModalProps {
 }
 
 function defaultTargetFromAspect(ratio: AspectRatioId): WallpaperTargetPreset {
+  if (ratio === '21:9') return 'desktop-21x9';
+  if (ratio === '16:10') return 'desktop-16x10';
   if (ratio === '16:9') return 'desktop-16x9';
+  if (ratio === '9:19.5') return 'phone-195x9';
   if (ratio === '9:16') return 'phone-16x9';
   if (ratio === '9:20') return 'phone-20x9';
   return 'phone-20x9';
@@ -82,11 +85,18 @@ export function ExportModal({
 
   if (!open) return null;
 
-  const wpTargets: { id: WallpaperTargetPreset; label: string; icon: typeof Smartphone }[] = [
-    { id: 'phone-20x9', label: t.exportModal.targetPhone209, icon: Smartphone },
-    { id: 'phone-16x9', label: t.exportModal.targetPhone169, icon: Smartphone },
-    { id: 'desktop-16x9', label: t.exportModal.targetDesktop169, icon: Monitor },
-    { id: 'current', label: t.exportModal.targetCurrent, icon: Image },
+  const wpTargets: {
+    id: WallpaperTargetPreset;
+    label: string;
+    dims: string;
+    icon: typeof Smartphone;
+  }[] = [
+    { id: 'phone-20x9', label: t.exportModal.targetPhone209, dims: '1220×2712', icon: Smartphone },
+    { id: 'phone-195x9', label: t.exportModal.targetPhone195, dims: '1179×2556', icon: Smartphone },
+    { id: 'phone-16x9', label: t.exportModal.targetPhone169, dims: '1080×1920', icon: Smartphone },
+    { id: 'desktop-16x9', label: t.exportModal.targetDesktop169, dims: '2560×1440', icon: Monitor },
+    { id: 'desktop-16x10', label: t.exportModal.targetDesktop1610, dims: '2560×1600', icon: Monitor },
+    { id: 'desktop-21x9', label: t.exportModal.targetDesktop219, dims: '3440×1440', icon: Monitor },
   ];
 
   return (
@@ -171,11 +181,25 @@ export function ExportModal({
           <div className="space-y-3">
             {/* Target Device Resolution Selector */}
             <div className="space-y-1.5">
-              <span className="px-1 block text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
-                {t.exportModal.wallpaperTargetLabel}
-              </span>
-              <div className="grid grid-cols-4 gap-1 p-1 rounded-[16px] apple-segmented">
-                {wpTargets.map(({ id, label, icon: Icon }) => {
+              <div className="px-1 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                  {t.exportModal.wallpaperTargetLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWpTarget('current')}
+                  aria-pressed={wpTarget === 'current'}
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-all ${
+                    wpTarget === 'current'
+                      ? 'apple-glass-prominent'
+                      : 'apple-glass-pill text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t.exportModal.targetCurrent}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] apple-segmented">
+                {wpTargets.map(({ id, label, dims, icon: Icon }) => {
                   const active = wpTarget === id;
                   return (
                     <button
@@ -183,14 +207,17 @@ export function ExportModal({
                       type="button"
                       onClick={() => setWpTarget(id)}
                       aria-pressed={active}
-                      className={`py-1.5 px-1 rounded-[12px] text-[10.5px] font-medium transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                      className={`py-1.5 px-1.5 rounded-[12px] text-[10.5px] font-medium transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                         active
                           ? 'apple-segmented-active font-semibold'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
-                      <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
+                      <span className="flex items-center gap-1 whitespace-nowrap">
+                        <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{label}</span>
+                      </span>
+                      <span className="font-mono-code text-[9px] opacity-75">{dims}</span>
                     </button>
                   );
                 })}

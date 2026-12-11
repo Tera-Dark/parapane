@@ -6,7 +6,14 @@ import { computeLayerDrawRect } from './layerLayout';
 import { buildTemplateBehindSVG, buildTemplateFrontSVG, sanitizeCustomSvg } from './templates';
 import { createZipArchive, type ZipFileEntry } from './zipBuilder';
 
-export type WallpaperTargetPreset = 'phone-20x9' | 'phone-16x9' | 'desktop-16x9' | 'current';
+export type WallpaperTargetPreset =
+  | 'phone-20x9'
+  | 'phone-195x9'
+  | 'phone-16x9'
+  | 'desktop-16x9'
+  | 'desktop-16x10'
+  | 'desktop-21x9'
+  | 'current';
 
 const OVERSCAN_BLEED = 1.14;
 const SCENE_BACKDROP_HEX: Record<SceneId, string> = {
@@ -22,19 +29,48 @@ export function resolveWallpaperDimensions(
   target: WallpaperTargetPreset
 ): { width: number; height: number; label: string } {
   if (target === 'phone-20x9') {
-    return { width: 1080, height: 2400, label: '1080 × 2400 (9:20)' };
+    return { width: 1220, height: 2712, label: '1220 × 2712 (9:20 · 1.5K)' };
+  }
+  if (target === 'phone-195x9') {
+    return { width: 1179, height: 2556, label: '1179 × 2556 (9:19.5 · Pro)' };
   }
   if (target === 'phone-16x9') {
-    return { width: 1080, height: 1920, label: '1080 × 1920 (9:16)' };
+    return { width: 1080, height: 1920, label: '1080 × 1920 (9:16 · FHD)' };
   }
   if (target === 'desktop-16x9') {
-    return { width: 1920, height: 1080, label: '1920 × 1080 (16:9)' };
+    return { width: 2560, height: 1440, label: '2560 × 1440 (16:9 · 2K)' };
+  }
+  if (target === 'desktop-16x10') {
+    return { width: 2560, height: 1600, label: '2560 × 1600 (16:10 · Laptop)' };
+  }
+  if (target === 'desktop-21x9') {
+    return { width: 3440, height: 1440, label: '3440 × 1440 (21:9 · Ultrawide)' };
   }
   const spec = resolveAspectSpec(state.craft);
   return {
     width: spec.exportW,
     height: spec.exportH,
     label: `${spec.exportW} × ${spec.exportH}`,
+  };
+}
+
+/**
+ * Caps video encoding resolution along the longest edge while keeping even integer dimensions
+ * and exact aspect ratio for smooth real-time H.264 / VP9 browser recording.
+ */
+export function computeVideoEncodeDimensions(
+  width: number,
+  height: number,
+  maxLongEdge = 1920
+): { width: number; height: number } {
+  const safeW = Math.max(2, Math.round(width));
+  const safeH = Math.max(2, Math.round(height));
+  const longEdge = Math.max(safeW, safeH);
+  const scale = longEdge > maxLongEdge ? maxLongEdge / longEdge : 1;
+  const makeEven = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  return {
+    width: makeEven(safeW * scale),
+    height: makeEven(safeH * scale),
   };
 }
 
@@ -676,7 +712,8 @@ export async function exportLoopingVideoWallpaper(
     throw new Error('Browser MediaRecorder video encoding is not supported in this environment.');
   }
 
-  const dims = resolveWallpaperDimensions(state, target);
+  const rawDims = resolveWallpaperDimensions(state, target);
+  const dims = computeVideoEncodeDimensions(rawDims.width, rawDims.height, 1920);
   const canvas = document.createElement('canvas');
   canvas.width = dims.width;
   canvas.height = dims.height;
