@@ -1,0 +1,40 @@
+{
+  "schema": "parapane.split-plan.v1",
+  "creativeConcept": "Open AI-directed 4-layer decomposition separating far translucent light, mid-rear flowing elements, crisp focal subject, and airy side-margin accents.",
+  "recommendedFx": "fairy_motes",
+  "recommendedCopy": {
+    "title": "Custom Character",
+    "subtitle": "AI AUTONOMOUS · ED. 01",
+    "quote": "Suspended light inside 3mm crystal-clear cast acrylic"
+  },
+  "layers": [
+    {
+      "layerKey": "l1",
+      "role": "Far Translucent Atmosphere",
+      "zOffset": 0,
+      "rationale": "Soft ambient light caustics & sky/water glow with >=70% transparent clear glass.",
+      "prompt": "Paint delicate translucent background atmosphere and subtle light rays matching the reference palette, leaving at least 70% of the canvas 100% transparent alpha. Remove the main subject completely."
+    },
+    {
+      "layerKey": "l2",
+      "role": "Mid-Rear Flowing Elements",
+      "zOffset": 0,
+      "rationale": "Secondary elements sweeping immediately behind the focal subject for rich internal parallax.",
+      "prompt": "Extract ONLY the rear flowing elements behind the subject (hair back-strands, ribbons, tail, wings, cape, or environmental foliage) on a 100% transparent alpha PNG, leaving the center open."
+    },
+    {
+      "layerKey": "l3",
+      "role": "Primary Focal Subject",
+      "zOffset": 0,
+      "rationale": "Razor-sharp hero subject cleanly anchored at the focal plane.",
+      "prompt": "Isolate the primary subject in crisp HD detail on a 100% transparent alpha PNG with zero cast shadow and zero background."
+    },
+    {
+      "layerKey": "l4",
+      "role": "Near Foreground Dynamic Accents",
+      "zOffset": 0,
+      "rationale": "Small floating companions, petals, droplets, or sparkles framing open side margins without blocking the face or bottom profile card.",
+      "prompt": "Compose 3 to 4 small-scale floating thematic accents along the open mid-side margins on a 100% transparent alpha PNG, keeping the top header, center face, and bottom profile zone completely empty."
+    }
+  ]
+}

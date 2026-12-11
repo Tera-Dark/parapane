@@ -1,0 +1,778 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --card-radius: 20px;
+  --border-thick: 1.5px;
+  --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  --font-serif: 'Noto Serif SC', Georgia, serif;
+  --font-display: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, monospace;
+
+  /* Apple HIG Frosted-Glass Material System (Light) */
+  --apple-glass-bg: rgba(255, 255, 255, 0.56);
+  --apple-glass-bg-elevated: rgba(255, 255, 255, 0.68);
+  --apple-glass-border: rgba(255, 255, 255, 0.74);
+  --apple-glass-outer-ring: rgba(15, 23, 42, 0.08);
+  --apple-glass-highlight: rgba(255, 255, 255, 0.88);
+  --apple-glass-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --apple-control-bg: rgba(255, 255, 255, 0.54);
+  --apple-control-hover: rgba(255, 255, 255, 0.82);
+  --apple-segment-track: rgba(118, 118, 128, 0.13);
+  --apple-segment-active: rgba(255, 255, 255, 0.94);
+  --apple-accent: #0071e3;
+  --apple-accent-hover: #0062c8;
+  --apple-accent-tint: rgba(0, 113, 227, 0.11);
+  --apple-accent-text: #005ec4;
+  --apple-bottom-solid-bg: #f6f7fa;
+  --apple-bottom-solid-border: rgba(15, 23, 42, 0.14);
+}
+
+.dark {
+  --apple-glass-bg: rgba(22, 27, 38, 0.62);
+  --apple-glass-bg-elevated: rgba(26, 32, 46, 0.74);
+  --apple-glass-border: rgba(255, 255, 255, 0.16);
+  --apple-glass-outer-ring: rgba(0, 0, 0, 0.36);
+  --apple-glass-highlight: rgba(255, 255, 255, 0.18);
+  --apple-glass-shadow: 0 16px 38px -10px rgba(0, 0, 0, 0.58), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --apple-control-bg: rgba(255, 255, 255, 0.08);
+  --apple-control-hover: rgba(255, 255, 255, 0.16);
+  --apple-segment-track: rgba(255, 255, 255, 0.1);
+  --apple-segment-active: rgba(255, 255, 255, 0.92);
+  --apple-accent: #0a84ff;
+  --apple-accent-hover: #2b96ff;
+  --apple-accent-tint: rgba(10, 132, 255, 0.2);
+  --apple-accent-text: #5cb0ff;
+  --apple-bottom-solid-bg: #141b2a;
+  --apple-bottom-solid-border: rgba(255, 255, 255, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+.font-serif-sc {
+  font-family: var(--font-serif);
+}
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   5 CURATED AMBIENT GALLERY BACKDROPS
+========================================= */
+.stage-backdrop {
+  transition: background-color 0.55s var(--ease-studio), opacity 0.55s var(--ease-studio);
+}
+
+/* 1. Sunlit Venetian Blinds */
+.scene-blinds {
+  background-color: #ece6db;
+  background-image:
+    radial-gradient(ellipse at 32% 24%, rgba(255, 253, 248, 0.88) 0%, rgba(226, 214, 194, 0.34) 55%, rgba(148, 132, 114, 0.48) 100%),
+    repeating-linear-gradient(
+      -26deg,
+      rgba(48, 36, 26, 0.22) 0px,
+      rgba(48, 36, 26, 0.22) 26px,
+      rgba(255, 253, 246, 0.42) 32px,
+      rgba(255, 253, 246, 0.42) 82px,
+      rgba(48, 36, 26, 0.22) 88px
+    );
+}
+
+/* 2. Abyss Gallery Darkroom */
+.scene-abyss {
+  background-color: #070d19;
+  background-image:
+    linear-gradient(125deg, transparent 28%, rgba(84, 148, 255, 0.14) 48%, rgba(220, 178, 255, 0.08) 54%, transparent 72%),
+    radial-gradient(ellipse at 48% 36%, rgba(62, 122, 224, 0.34) 0%, rgba(18, 38, 78, 0.22) 44%, transparent 74%),
+    radial-gradient(circle at 20% 82%, rgba(44, 92, 168, 0.18) 0%, transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* 3. Museum White Light-Table */
+.scene-lighttable {
+  background-color: #f4f6fa;
+  background-image:
+    radial-gradient(circle at 48% 42%, rgba(255, 255, 255, 1) 0%, rgba(236, 241, 249, 0.9) 62%, rgba(214, 222, 236, 0.96) 100%),
+    linear-gradient(rgba(30, 44, 72, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 44, 72, 0.055) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* 4. Architectural Concrete */
+.scene-concrete {
+  background-color: #dad8d2;
+  background-image:
+    radial-gradient(ellipse at 32% 18%, rgba(255, 253, 248, 0.78) 0%, rgba(206, 203, 196, 0.45) 56%, rgba(154, 151, 144, 0.58) 100%),
+    linear-gradient(128deg, transparent 52%, rgba(24, 28, 38, 0.09) 52.3%, rgba(24, 28, 38, 0.16) 100%);
+}
+
+/* 5. Botanical Afternoon Window */
+.scene-botanical {
+  background-color: #e4e9df;
+  background-image:
+    radial-gradient(ellipse at 28% 20%, rgba(255, 254, 248, 0.88) 0%, rgba(206, 219, 200, 0.46) 58%, rgba(138, 156, 136, 0.42) 100%),
+    radial-gradient(ellipse 360px 160px at 78% 18%, rgba(36, 60, 42, 0.16) 0%, transparent 72%),
+    radial-gradient(ellipse 280px 180px at 18% 76%, rgba(36, 60, 42, 0.14) 0%, transparent 70%);
+}
+
+/* =========================================
+   4D PHYSICAL ACRYLIC CARD ENGINE
+========================================= */
+.card-scene {
+  perspective: 860px;
+  perspective-origin: 50% 50%;
+}
+
+.card-wrapper {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  cursor: grab;
+  touch-action: none;
+}
+.card-wrapper:active {
+  cursor: grabbing;
+}
+
+.card-cast-shadow {
+  position: absolute;
+  inset: 14px;
+  border-radius: var(--card-radius);
+  background: rgba(18, 24, 38, 0.24);
+  filter: blur(28px);
+  pointer-events: none;
+  transition: background 0.45s ease;
+}
+.dark .card-cast-shadow {
+  background: rgba(0, 0, 0, 0.78);
+}
+
+/* Sleek 3mm Acrylic Backplane Edge Bevel */
+.acrylic-back-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  border: 1.5px solid rgba(255, 255, 255, 0.82);
+  background: transparent;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.12),
+    inset 0 0 14px rgba(210, 236, 255, 0.14);
+  pointer-events: none;
+}
+
+/* Stacked 3D Cast PMMA Edge Thickness Slices (gives real 3mm-5mm laser-cut acrylic depth) */
+.acrylic-edge-slice {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  background: transparent;
+  border: 1.25px solid rgba(232, 245, 255, 0.52);
+  box-shadow:
+    inset 0 0 0 0.75px rgba(186, 224, 255, 0.24),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.dark .acrylic-edge-slice {
+  border-color: rgba(186, 228, 255, 0.42);
+  box-shadow:
+    inset 0 0 0 0.75px rgba(140, 206, 255, 0.2),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
+/* Optical-Grade Crystal-Clear Cast Acrylic Slab (100% transparent center, chamfered bevel rim) */
+.acrylic-slab {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.01) 38%,
+    rgba(216, 238, 255, 0.06) 100%
+  );
+  box-shadow:
+    inset 0 0 0 var(--border-thick) rgba(255, 255, 255, 0.92),
+    inset 2px 2px 3px rgba(255, 255, 255, 0.96),
+    inset -1.5px -1.5px 3px rgba(18, 30, 56, 0.18),
+    inset 0 0 22px rgba(214, 240, 255, 0.14),
+    0 20px 44px -14px rgba(14, 20, 34, 0.24);
+  pointer-events: none;
+  transition: border-radius 0.2s ease, box-shadow 0.25s ease, opacity 0.3s ease;
+}
+
+/* Front Crystal Glass Chamfered Rim + Dynamic Softbox Specular Reflection */
+.acrylic-front-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  pointer-events: none;
+  overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1.25px rgba(255, 255, 255, 0.88),
+    inset 0 1px 2px rgba(255, 255, 255, 0.94),
+    inset 0 -1px 2px rgba(15, 23, 42, 0.12);
+}
+.acrylic-front-glass::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    114deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.05) 42%,
+    rgba(255, 255, 255, 0.34) 47.5%,
+    rgba(255, 255, 255, 0.44) 49.5%,
+    rgba(255, 255, 255, 0.16) 52.5%,
+    transparent 59%
+  );
+  background-size: 210% 210%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.72;
+}
+
+.stage-drag-over .acrylic-slab {
+  box-shadow:
+    inset 0 0 0 2.5px #2563eb,
+    0 0 38px rgba(37, 99, 235, 0.35);
+}
+
+/* Top Keychain Punch Hole */
+.punch-hole {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%) translateZ(20px);
+  z-index: 30;
+  pointer-events: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0.34));
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.44),
+    0 0 0 1.8px rgba(235, 240, 248, 0.92),
+    0 0 0 3px rgba(150, 162, 180, 0.36),
+    0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+.punch-hole-gold {
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.44),
+    0 0 0 2px rgba(242, 206, 128, 0.95),
+    0 0 0 3.2px rgba(176, 134, 62, 0.44),
+    0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+.card-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.card-layer-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  transition: box-shadow 0.32s ease, background 0.32s ease, opacity 0.32s ease;
+}
+
+/* Naked-eye 3D pop-out layers physically break past the acrylic frame in normal 4D view */
+.card-layer-popout .card-layer-inner {
+  overflow: visible;
+}
+
+.card-layer-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.32s var(--ease-studio), transform 0.32s var(--ease-studio);
+}
+
+.character-float-shadow {
+  filter:
+    drop-shadow(var(--hero-sx, 0px) var(--hero-sy, 10px) 10px rgba(14, 24, 52, 0.28))
+    drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.65));
+}
+
+.popout-fg-shadow {
+  filter: drop-shadow(calc(var(--hero-sx, 0px) * 1.15) calc(var(--hero-sy, 8px) * 0.9) 8px rgba(16, 32, 68, 0.24));
+}
+
+/* Exploded View Interactive Z-Depth Callouts (Apple Frosted Capsule) */
+.z-tag {
+  position: absolute;
+  right: -160px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
+  background: rgba(18, 25, 40, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px -4px rgba(15, 23, 42, 0.28);
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 0.25s ease, background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.z-tag::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  width: 18px;
+  height: 1px;
+  background: rgba(24, 34, 58, 0.48);
+  pointer-events: none;
+}
+.dark .z-tag::before {
+  background: rgba(255, 255, 255, 0.45);
+}
+.exploded .z-tag {
+  opacity: 1;
+  pointer-events: auto;
+}
+.exploded .z-tag:hover {
+  background: rgba(0, 113, 227, 0.92);
+  border-color: rgba(255, 255, 255, 0.56);
+  transform: translateY(-50%) scale(1.04);
+}
+.exploded .z-tag-active {
+  background: linear-gradient(180deg, rgba(14, 132, 255, 0.94), rgba(0, 102, 214, 0.98));
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 0 0 2px rgba(10, 132, 255, 0.36), 0 8px 18px -4px rgba(0, 113, 227, 0.45);
+}
+.exploded .z-tag-dimmed {
+  opacity: 0.56;
+}
+.exploded .z-tag-dimmed:hover {
+  opacity: 1;
+}
+
+.exploded .card-layer-inner {
+  box-shadow: 0 0 0 1px rgba(31, 53, 107, 0.22);
+  background: rgba(255, 255, 255, 0.045);
+}
+.dark .exploded .card-layer-inner {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.26);
+}
+
+/* Focused vs Non-Focused Layer States in 3D Exploded Mode */
+.exploded .card-layer-focused .card-layer-inner {
+  box-shadow:
+    0 0 0 2px rgba(31, 53, 107, 0.78),
+    0 18px 36px -12px rgba(18, 34, 72, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+}
+.dark .exploded .card-layer-focused .card-layer-inner {
+  box-shadow:
+    0 0 0 2px rgba(147, 197, 253, 0.88),
+    0 18px 40px -10px rgba(0, 0, 0, 0.65);
+  background: rgba(255, 255, 255, 0.06);
+}
+.exploded .acrylic-slab {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.exploded .card-layer-dimmed .card-layer-inner {
+  border: 1px dashed rgba(31, 53, 107, 0.24);
+  box-shadow: none;
+  background: transparent;
+}
+.dark .exploded .card-layer-dimmed .card-layer-inner {
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+.exploded .card-layer-dimmed .card-layer-content {
+  opacity: 0;
+}
+
+/* =========================================
+   5 PHYSICAL OPTICAL COATINGS (L5 FOIL)
+========================================= */
+.optical-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 1. Iridescent Holo — vivid diffraction rainbow ribbon + subtle micro-etching, crystal-clear center */
+.coat-holo::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(
+    118deg,
+    transparent 34%,
+    rgba(110, 224, 255, 0.32) 43%,
+    rgba(255, 174, 228, 0.36) 48%,
+    rgba(255, 246, 176, 0.34) 52%,
+    rgba(154, 255, 214, 0.28) 57%,
+    transparent 65%
+  );
+  background-size: 225% 225%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.72;
+}
+.coat-holo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--pointer-x, 50%) var(--pointer-y, 50%), rgba(255, 255, 255, 0.22) 0%, transparent 45%);
+  mix-blend-mode: screen;
+}
+
+/* 2. Clear Acrylic Specular — ultra-pure crystal PMMA double-edge reflection */
+.coat-clear::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    118deg,
+    transparent 37%,
+    rgba(255, 255, 255, 0.42) 47%,
+    rgba(255, 255, 255, 0.62) 49.5%,
+    rgba(218, 242, 255, 0.22) 53%,
+    transparent 62%
+  );
+  background-size: 205% 205%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.88;
+}
+.coat-clear::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px rgba(235, 248, 255, 0.42);
+  border-radius: var(--card-radius);
+}
+
+/* 3. Fine Frosted Glitter — dual-layer twinkling pearl sparkles */
+.coat-glitter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 14% 22%, rgba(255, 255, 255, 0.98) 45%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 42% 62%, rgba(168, 228, 255, 0.96) 45%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 74% 18%, rgba(255, 255, 255, 0.98) 45%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 84% 54%, rgba(255, 236, 186, 0.95) 45%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 28% 82%, rgba(255, 255, 255, 0.96) 45%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 64% 78%, rgba(196, 224, 255, 0.96) 45%, transparent 100%);
+  background-size: 68px 68px;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.96;
+}
+.coat-glitter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--pointer-x, 50%) var(--pointer-y, 50%), rgba(255, 255, 255, 0.26) 0%, transparent 56%);
+  mix-blend-mode: screen;
+}
+
+/* 4. Champagne Gold Foil — warm metallic hot-foil ribbon + fine gold dust */
+.coat-gold::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    122deg,
+    transparent 33%,
+    rgba(244, 198, 108, 0.28) 43%,
+    rgba(255, 242, 196, 0.62) 49.5%,
+    rgba(218, 164, 72, 0.34) 55%,
+    transparent 65%
+  );
+  background-size: 215% 215%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+.coat-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1.8px rgba(246, 210, 128, 0.56);
+  border-radius: var(--card-radius);
+}
+
+/* 5. Prismatic Glass — crisp edge chromatic dispersion + twin diagonal prism glints (zero muddy wash) */
+.coat-prism::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(
+    126deg,
+    transparent 35%,
+    rgba(128, 226, 255, 0.28) 44%,
+    rgba(255, 255, 255, 0.48) 49%,
+    rgba(232, 176, 255, 0.3) 53%,
+    rgba(164, 248, 222, 0.24) 58%,
+    transparent 66%
+  );
+  background-size: 220% 220%;
+  background-position: var(--pointer-x, 50%) var(--pointer-y, 50%);
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+.coat-prism::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  box-shadow:
+    inset 2px 0 6px rgba(112, 224, 255, 0.38),
+    inset -2px 0 6px rgba(244, 158, 255, 0.36),
+    inset 0 2px 6px rgba(255, 232, 148, 0.28);
+}
+
+/* =========================================
+   APPLE HIG FROSTED GLASS & CONTROLS
+========================================= */
+.apple-glass-bar {
+  background: var(--apple-glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(28px) saturate(185%);
+  border-bottom: 1px solid var(--apple-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--apple-glass-highlight),
+    0 1px 0 var(--apple-glass-outer-ring);
+}
+
+.apple-glass-panel {
+  background: var(--apple-glass-bg-elevated);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  backdrop-filter: blur(34px) saturate(190%);
+  border: 1px solid var(--apple-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--apple-glass-highlight),
+    0 0 0 0.5px var(--apple-glass-outer-ring),
+    var(--apple-glass-shadow);
+}
+
+.apple-glass-card {
+  background: var(--apple-control-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid var(--apple-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--apple-glass-highlight),
+    0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+.apple-glass-pill {
+  background: var(--apple-control-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid var(--apple-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--apple-glass-highlight),
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.apple-glass-pill:hover {
+  background: var(--apple-control-hover);
+  box-shadow:
+    inset 0 1px 0 var(--apple-glass-highlight),
+    0 4px 12px -4px rgba(15, 23, 42, 0.14);
+}
+.apple-glass-pill:active,
+.apple-glass-prominent:active,
+.apple-glass-tinted:active {
+  transform: scale(0.97);
+}
+
+.apple-glass-prominent {
+  background: linear-gradient(180deg, rgba(14, 132, 255, 0.94), rgba(0, 102, 214, 0.98));
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 6px 18px -6px rgba(0, 113, 227, 0.52);
+  transition: transform 0.15s ease-out, filter 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.apple-glass-prominent:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 8px 22px -6px rgba(0, 113, 227, 0.62);
+}
+
+.apple-glass-tinted {
+  background: var(--apple-accent-tint);
+  color: var(--apple-accent-text);
+  border: 1px solid rgba(0, 113, 227, 0.24);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+}
+.apple-glass-tinted:hover {
+  background: rgba(0, 113, 227, 0.18);
+}
+.dark .apple-glass-tinted {
+  border-color: rgba(92, 176, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.dark .apple-glass-tinted:hover {
+  background: rgba(10, 132, 255, 0.28);
+}
+
+.apple-segmented {
+  background: var(--apple-segment-track);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.apple-segmented-active {
+  background: var(--apple-segment-active);
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+.apple-input {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+.apple-input:focus {
+  outline: none;
+  border-color: var(--apple-accent);
+  background: rgba(255, 255, 255, 0.85);
+}
+.dark .apple-input {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.dark .apple-input:focus {
+  border-color: var(--apple-accent);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Strictly opaque high-contrast bottom dock / lighting rail */
+.apple-bottom-solid {
+  background: var(--apple-bottom-solid-bg);
+  border: 1px solid var(--apple-bottom-solid-border);
+  box-shadow:
+    0 10px 28px -8px rgba(15, 23, 42, 0.22),
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2.5px solid var(--apple-accent);
+  outline-offset: 2px;
+}
+
+/* Minimal Apple Range Slider */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(120, 130, 150, 0.24);
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 0.5px solid rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  transition: transform 0.15s ease;
+}
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+.dark input[type="range"].studio-slider::-webkit-slider-thumb {
+  background: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-glass-bar,
+  .apple-glass-panel,
+  .apple-glass-card,
+  .apple-glass-pill {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--apple-bottom-solid-bg);
+  }
+}
+
+/* Subtle checkerboard for transparent layer previews */
+.checker-bg {
+  background-image:
+    linear-gradient(45deg, rgba(128, 136, 152, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 136, 152, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 136, 152, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 136, 152, 0.14) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-layer,
+  .stage-backdrop {
+    transition: none;
+  }
+}

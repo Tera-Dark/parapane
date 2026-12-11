@@ -1,0 +1,59 @@
+{
+  "name": "parapane",
+  "version": "1.0.0",
+  "description": "Open-source 4D parallax transparent acrylic card studio — sleek 3mm optical depth engine, Pure 3D Mode, 5 AI-girl 4-layer showcases, unlocked AI layer splitting, Apple frosted-glass UI & print-ready PNG export.",
+  "homepage": "https://tera-dark.github.io/parapane/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tera-Dark/parapane.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tera-Dark/parapane/issues"
+  },
+  "keywords": [
+    "parapane",
+    "acrylic-card",
+    "transparent-card",
+    "parallax",
+    "depth-of-field",
+    "2.5d",
+    "pure-3d-mode",
+    "frosted-glass",
+    "png-export",
+    "ai-layer-split",
+    "svg-template",
+    "print-die-cut",
+    "local-first",
+    "indexeddb",
+    "github-pages",
+    "react",
+    "typescript"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "tsx --test src/utils/alphaMatting.test.ts src/utils/parallaxMath.test.ts src/utils/projectSerializer.test.ts src/utils/relayImageApi.test.ts src/utils/resourceStore.test.ts src/utils/layerLayout.test.ts src/utils/templates.test.ts src/utils/cardProjectReducer.test.ts src/utils/agentBridge.test.ts src/utils/canvasExporter.test.ts",
+    "clean": "rm -rf dist",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "motion": "^12.23.24"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2"
+  }
+}

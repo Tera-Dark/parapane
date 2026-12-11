@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.aistudio/
+*.zip
+
+# Local-only personal 2.5D cards (never commit or push)
+public/local-library/

@@ -1,0 +1,11 @@
+{
+  "schema": "parapane.relay.v1",
+  "name": "Unlocked Custom Relay Example",
+  "protocol": "openai-chat",
+  "baseUrl": "https://your-relay-or-localhost.example.com",
+  "model": "",
+  "apiKey": "",
+  "authHeader": "",
+  "customHeaders": {},
+  "notes": "Zero vendor lock-in. Supported protocols: openai-chat | gemini-native | openai-images | custom-json. Fill in your own baseUrl, model, and optional apiKey before importing into ParaPane (stored in page memory only)."
+}
