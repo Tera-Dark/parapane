@@ -320,10 +320,12 @@ export function AcrylicCardStage({
 
   const cardWidthStyle = useMemo(() => {
     const ratio = spec.widthRatio / spec.heightRatio;
-    if (ratio >= 1.15) return 'min(80vw, 420px)';
-    if (ratio >= 0.92) return 'min(74vw, 356px)';
-    if (ratio >= 0.72) return 'min(74vw, 340px)';
-    return 'min(72vw, 326px)';
+    if (ratio >= 1.5) return 'min(82vw, 560px, calc(66dvh * 1.7778))';
+    if (ratio >= 1.15) return 'min(78vw, 440px)';
+    if (ratio >= 0.92) return 'min(72vw, 360px)';
+    if (ratio >= 0.72) return 'min(72vw, 340px)';
+    if (ratio >= 0.58) return 'min(70vw, 324px)';
+    return `min(66vw, calc(72dvh * ${ratio.toFixed(4)}), 310px)`;
   }, [spec.widthRatio, spec.heightRatio]);
 
   const l1 = state.layers.l1;

@@ -101,6 +101,16 @@ export interface Translations {
   };
   craft: {
     aspectRatio: string;
+    wallpaperRatiosLabel: string;
+    ratioPhone209Tag: string;
+    ratioPhone169Tag: string;
+    ratioDesktop169Tag: string;
+    wallpaperWorkflowTitle: string;
+    wallpaperWorkflowDesc: string;
+    phoneWallpaperModeBtn: string;
+    desktopWallpaperModeBtn: string;
+    fitCoverBtn: string;
+    openWallpaperExportBtn: string;
     customRatio: string;
     customWidthMm: string;
     customHeightMm: string;
@@ -222,6 +232,27 @@ export interface Translations {
   exportModal: {
     title: string;
     subtitle: string;
+    tabWallpaper: string;
+    tabCard: string;
+    wallpaperTargetLabel: string;
+    targetPhone209: string;
+    targetPhone169: string;
+    targetDesktop169: string;
+    targetCurrent: string;
+    weTitle: string;
+    weBadge: string;
+    weDesc: string;
+    weBtn: string;
+    weHint: string;
+    videoTitle: string;
+    videoBadge: string;
+    videoDesc: string;
+    videoDurationLabel: string;
+    videoBtn: string;
+    lockDepthTitle: string;
+    lockDepthBadge: string;
+    lockDepthDesc: string;
+    lockDepthBtn: string;
     resolution: string;
     pngGroupLabel: string;
     projectGroupLabel: string;
@@ -295,6 +326,10 @@ export interface Translations {
     workspaceImported: (cards: number, assets: number) => string;
     customSvgReset: string;
     customSvgLoaded: string;
+    wallpaperPresetApplied: (ratio: string) => string;
+    wallpaperFitted: string;
+    weExported: string;
+    videoExported: (ext: string) => string;
   };
 }
 
@@ -426,6 +461,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     craft: {
       aspectRatio: '透卡尺寸比例',
+      wallpaperRatiosLabel: '壁纸画幅（手机 / 电脑）',
+      ratioPhone209Tag: '手机全面屏',
+      ratioPhone169Tag: '竖屏壁纸',
+      ratioDesktop169Tag: '电脑横屏',
+      wallpaperWorkflowTitle: '4D 动态壁纸快捷工作流',
+      wallpaperWorkflowDesc: '一键切换壁纸比例、开启纯享模式并自动缩放铺满防露边',
+      phoneWallpaperModeBtn: '手机全面屏 9:20',
+      desktopWallpaperModeBtn: '电脑桌面 16:9',
+      fitCoverBtn: '一键铺满防露边',
+      openWallpaperExportBtn: '导出 4D 壁纸 / 动态视频',
       customRatio: '自定义',
       customWidthMm: '宽度 (mm)',
       customHeightMm: '高度 (mm)',
@@ -545,8 +590,29 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       generatedSuccess: (count) => `已生成并注入 ${count} 个透明景深图层`,
     },
     exportModal: {
-      title: '导出与分享',
-      subtitle: '纯本地高清 Canvas 合成，一键输出单张分享 PNG、分层素材与印刷刀版',
+      title: '导出与壁纸工坊',
+      subtitle: '纯本地高清渲染，一键输出 Wallpaper Engine 壁纸包、手机免装动态壁纸或高清透卡',
+      tabWallpaper: '4D 壁纸',
+      tabCard: '透卡 PNG 与工程',
+      wallpaperTargetLabel: '目标设备画幅',
+      targetPhone209: '手机 9:20',
+      targetPhone169: '竖屏 9:16',
+      targetDesktop169: '电脑 16:9',
+      targetCurrent: '当前画幅',
+      weTitle: 'Wallpaper Engine 4D 壁纸包 (.zip)',
+      weBadge: 'PC + 手机 WE',
+      weDesc: '含 PC 版一键导入离线 4D 网页壁纸（鼠标视差+粒子+右侧参数调节）与预对齐 14% 出血 4 层素材包（30秒导入手机端 Scene 陀螺仪）',
+      weBtn: '打包导出 Wallpaper Engine (.zip)',
+      weHint: '已内附 README-WallpaperEngine.txt（含手机版 2D 场景视差深度参数 0.20 / 0.55 / 1.00 / 1.45）',
+      videoTitle: '零安装 · 4D 无缝循环动态视频壁纸',
+      videoBadge: '小米 / 华为 / O/V 通用',
+      videoDesc: '纯浏览器 30fps 录制闭环 4D 视差动态视频（MP4 / WebM），存到手机相册直接设为锁屏/桌面动态壁纸，也兼容手机 Wallpaper Engine',
+      videoDurationLabel: '循环时长',
+      videoBtn: '生成动态壁纸视频',
+      lockDepthTitle: '零安装 · 锁屏景深满屏高清图 (.png)',
+      lockDepthBadge: '澎湃 OS / iOS 景深',
+      lockDepthDesc: '自动去除圆角与边框的纯享满屏 PNG，适配小米澎湃 OS 锁屏景深与各主流手机静态/锁屏壁纸',
+      lockDepthBtn: '导出无边框满屏 PNG',
       resolution: '输出倍率',
       pngGroupLabel: 'PNG 图片导出与分享',
       projectGroupLabel: '工程文件',
@@ -620,6 +686,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       workspaceImported: (cards, assets) => `已导入 ${cards} 张透卡与 ${assets} 项素材`,
       customSvgReset: '已恢复内置模板排版',
       customSvgLoaded: '已载入当前模板 SVG 源码，可直接自定义修改',
+      wallpaperPresetApplied: (ratio) => `已切换为 ${ratio} 壁纸纯享画幅并铺满防露边`,
+      wallpaperFitted: '已自动调整四层缩放比例，确保视差晃动不露边',
+      weExported: '已导出 Wallpaper Engine 4D 壁纸包 (.zip)',
+      videoExported: (ext) => `已导出 4D 无缝循环动态壁纸 (.${ext})，传到手机相册即可应用`,
     },
   },
   en: {
@@ -749,6 +819,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     craft: {
       aspectRatio: 'Card Dimensions',
+      wallpaperRatiosLabel: 'Wallpaper Formats (Phone / Desktop)',
+      ratioPhone209Tag: 'Phone Full',
+      ratioPhone169Tag: 'Phone Tall',
+      ratioDesktop169Tag: 'Desktop',
+      wallpaperWorkflowTitle: '4D Wallpaper Quick Workflow',
+      wallpaperWorkflowDesc: 'One click to set wallpaper ratio, Pure 3D Mode, and auto-cover overscan',
+      phoneWallpaperModeBtn: 'Phone 9:20',
+      desktopWallpaperModeBtn: 'Desktop 16:9',
+      fitCoverBtn: 'Auto-Cover Bleed',
+      openWallpaperExportBtn: 'Export 4D Wallpaper / Live Video',
       customRatio: 'Custom',
       customWidthMm: 'Width (mm)',
       customHeightMm: 'Height (mm)',
@@ -868,8 +948,29 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       generatedSuccess: (count) => `Generated & injected ${count} transparent depth layer(s)`,
     },
     exportModal: {
-      title: 'Export & Share',
-      subtitle: '100% client-side HD Canvas compositing for sharing, remixing & print',
+      title: 'Export & Wallpaper Studio',
+      subtitle: '100% client-side HD rendering for Wallpaper Engine, zero-install mobile live wallpapers & print PNGs',
+      tabWallpaper: '4D Wallpaper',
+      tabCard: 'Card PNG & JSON',
+      wallpaperTargetLabel: 'Target Screen',
+      targetPhone209: 'Phone 9:20',
+      targetPhone169: 'Tall 9:16',
+      targetDesktop169: 'PC 16:9',
+      targetCurrent: 'Current',
+      weTitle: 'Wallpaper Engine 4D Package (.zip)',
+      weBadge: 'PC + Mobile WE',
+      weDesc: 'Includes ready-to-open PC 4D Web Wallpaper (live right-panel controls & particles) plus pre-aligned 14% bleed L1–L4 PNGs for 30s Mobile Scene gyroscope setup',
+      weBtn: 'Export Wallpaper Engine (.zip)',
+      weHint: 'Includes README-WallpaperEngine.txt with exact 2D Scene parallax depths (0.20 / 0.55 / 1.00 / 1.45)',
+      videoTitle: 'Zero-Install · Looping 4D Live Video Wallpaper',
+      videoBadge: 'Xiaomi / Android / Gallery',
+      videoDesc: 'Records a seamless closed-loop 4D parallax video (MP4 / WebM) ready to set directly as lock/home live wallpaper in Xiaomi/Android Gallery or Wallpaper Engine',
+      videoDurationLabel: 'Loop Length',
+      videoBtn: 'Record Live Video Wallpaper',
+      lockDepthTitle: 'Zero-Install · Full-Bleed Depth PNG',
+      lockDepthBadge: 'HyperOS / iOS Depth',
+      lockDepthDesc: 'Borderless square-edge pure-mode PNG ready for Xiaomi HyperOS Depth Lock Screen & mainstream phones',
+      lockDepthBtn: 'Export Full-Bleed PNG',
       resolution: 'Resolution Scale',
       pngGroupLabel: 'PNG Export & Share',
       projectGroupLabel: 'Project File',
@@ -943,6 +1044,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       workspaceImported: (cards, assets) => `Imported ${cards} card(s) and ${assets} asset(s)`,
       customSvgReset: 'Restored built-in template overlay',
       customSvgLoaded: 'Loaded active template SVG markup for editing',
+      wallpaperPresetApplied: (ratio) => `Switched to ${ratio} Pure 3D wallpaper mode with bleed fit`,
+      wallpaperFitted: 'Auto-fitted L1–L4 layer scales for seamless parallax bleed',
+      weExported: 'Exported Wallpaper Engine 4D package (.zip)',
+      videoExported: (ext) => `Recorded 4D looping live wallpaper (.${ext})`,
     },
   },
 };

@@ -62,3 +62,25 @@ export function computeLayerDrawRect(
     ? { drawW: boxW, drawH: boxW / imgAspect }
     : { drawW: boxH * imgAspect, drawH: boxH };
 }
+
+/**
+ * Computes the layer scale required for a contain-drawn raster inside LAYER_LAYOUT_SPEC
+ * to fully cover `canvasW × canvasH` with parallax bleed (`overscan`), clamped to [0.2, 2.5].
+ */
+export function computeWallpaperCoverScale(
+  layerId: LayerKey,
+  canvasW: number,
+  canvasH: number,
+  imgW: number,
+  imgH: number,
+  overscan = 1.12
+): number {
+  const { drawW, drawH } = computeLayerDrawRect(layerId, canvasW, canvasH, imgW, imgH);
+  const safeOverscan = Math.max(1, overscan);
+  const needed = Math.max(
+    (Math.max(1, canvasW) * safeOverscan) / Math.max(1, drawW),
+    (Math.max(1, canvasH) * safeOverscan) / Math.max(1, drawH)
+  );
+  const clamped = Math.max(0.2, Math.min(2.5, needed));
+  return Math.round(clamped * 100) / 100;
+}

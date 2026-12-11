@@ -12,7 +12,9 @@ import type {
   SceneId,
   TemplateId,
 } from '../types/card';
-import { processImageWithMatting } from '../utils/alphaMatting';
+import { loadImageElement, processImageWithMatting } from '../utils/alphaMatting';
+import { computeWallpaperCoverScale } from '../utils/layerLayout';
+import { ASPECT_RATIOS, resolveAspectSpec } from '../types/card';
 import { cardProjectReducer, createCardHistoryState } from '../utils/cardProjectReducer';
 import {
   deserializeProject,
@@ -475,6 +477,68 @@ export function useCardProject(
     [commitChange]
   );
 
+  const handleApplyWallpaperWorkflow = useCallback(
+    async (targetRatio?: '9:20' | '9:16' | '16:9', fitCoverOnly = false) => {
+      const current = projectRef.current;
+      const effectiveRatio = fitCoverOnly ? current.craft.aspectRatio : targetRatio ?? '9:20';
+      const spec =
+        effectiveRatio === 'custom'
+          ? resolveAspectSpec(current.craft)
+          : ASPECT_RATIOS[effectiveRatio];
+
+      const updatedScales: Partial<Record<LayerKey, number>> = {};
+      for (const k of ALL_LAYER_KEYS) {
+        const layer = current.layers[k];
+        const url = layer.processedUrl ?? layer.sourceUrl;
+        if (!url) continue;
+        try {
+          const img = await loadImageElement(url);
+          updatedScales[k] = computeWallpaperCoverScale(
+            k,
+            spec.exportW,
+            spec.exportH,
+            img.width,
+            img.height,
+            1.14
+          );
+        } catch {
+          // keep current scale if image dimensions unavailable
+        }
+      }
+
+      commitChange((prev) => {
+        const nextLayers = { ...prev.layers };
+        for (const k of ALL_LAYER_KEYS) {
+          if (typeof updatedScales[k] === 'number') {
+            nextLayers[k] = {
+              ...nextLayers[k],
+              scale: updatedScales[k]!,
+              offsetX: 0,
+              offsetY: 0,
+            };
+          }
+        }
+        return {
+          ...prev,
+          craft: {
+            ...prev.craft,
+            ...(fitCoverOnly ? {} : { aspectRatio: effectiveRatio }),
+            pureMode: true,
+            livingMotion: true,
+          },
+          layers: nextLayers,
+        };
+      });
+
+      showToast(
+        fitCoverOnly
+          ? t.toasts.wallpaperFitted
+          : t.toasts.wallpaperPresetApplied(targetRatio ?? '9:20')
+      );
+    },
+    [commitChange, showToast, t]
+  );
+
   const handleImportProjectFile = useCallback(
     async (file: File) => {
       const text = await file.text();
@@ -527,6 +591,7 @@ export function useCardProject(
     handleUpdateCraft,
     handleApplyGeneratedLayer,
     handleApplySplitPlanMeta,
+    handleApplyWallpaperWorkflow,
     handleImportProjectFile,
   };
 }

@@ -6,7 +6,15 @@ export type TemplateId = 'specimen' | 'magazine' | 'ticket' | 'journal' | 'polar
 
 export type CoatingId = 'holo' | 'clear' | 'glitter' | 'gold' | 'prism';
 
-export type AspectRatioId = '64:100' | '2:3' | '3:4' | '1:1' | 'custom';
+export type AspectRatioId =
+  | '64:100'
+  | '2:3'
+  | '3:4'
+  | '1:1'
+  | '9:20'
+  | '9:16'
+  | '16:9'
+  | 'custom';
 
 export type LayerKey = 'l1' | 'l2' | 'l3' | 'l4';
 
@@ -218,6 +226,36 @@ export const ASPECT_RATIOS: Record<Exclude<AspectRatioId, 'custom'>, AspectRatio
     exportW: 1080,
     exportH: 1080,
     mmLabel: '90 × 90 mm',
+  },
+  '9:20': {
+    id: '9:20',
+    widthRatio: 9,
+    heightRatio: 20,
+    viewBoxW: 270,
+    viewBoxH: 600,
+    exportW: 1080,
+    exportH: 2400,
+    mmLabel: '1080 × 2400 px',
+  },
+  '9:16': {
+    id: '9:16',
+    widthRatio: 9,
+    heightRatio: 16,
+    viewBoxW: 270,
+    viewBoxH: 480,
+    exportW: 1080,
+    exportH: 1920,
+    mmLabel: '1080 × 1920 px',
+  },
+  '16:9': {
+    id: '16:9',
+    widthRatio: 16,
+    heightRatio: 9,
+    viewBoxW: 480,
+    viewBoxH: 270,
+    exportW: 1920,
+    exportH: 1080,
+    mmLabel: '1920 × 1080 px',
   },
 };
 

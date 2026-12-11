@@ -35,7 +35,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/utils/alphaMatting.test.ts src/utils/parallaxMath.test.ts src/utils/projectSerializer.test.ts src/utils/relayImageApi.test.ts src/utils/resourceStore.test.ts src/utils/layerLayout.test.ts src/utils/templates.test.ts src/utils/cardProjectReducer.test.ts src/utils/agentBridge.test.ts src/utils/canvasExporter.test.ts",
+    "test": "tsx --test src/utils/alphaMatting.test.ts src/utils/parallaxMath.test.ts src/utils/projectSerializer.test.ts src/utils/relayImageApi.test.ts src/utils/resourceStore.test.ts src/utils/layerLayout.test.ts src/utils/templates.test.ts src/utils/cardProjectReducer.test.ts src/utils/agentBridge.test.ts src/utils/canvasExporter.test.ts src/utils/zipBuilder.test.ts src/utils/wallpaperExporter.test.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

@@ -20,6 +20,8 @@ src/
 │   ├── samplePacks.ts          # 5 AI-girl 4-layer RGBA showcase packs + Sakura Glass procedural effect pack
 │   ├── projectSerializer.ts    # Portable parapane.project.v1 JSON round-trip serializer (incl. craft.pureMode)
 │   ├── canvasExporter.ts       # High-DPI Share PNG (1×/2×/3×), Copy PNG, Individual Layer PNGs, 3mm Die-Cut & WebP Thumbnail
+│   ├── wallpaperExporter.ts    # Wallpaper Engine .zip (PC Web + Android Scene), seamless loop video & full-bleed Depth PNG
+│   ├── zipBuilder.ts           # Zero-dependency standard PKZIP STORE builder with CRC-32
 │   └── agentBridge.ts          # Programmatic window.__PARAPANE__ runtime bridge for external AI agents
 └── components/
     ├── TopBar.tsx              # Frosted-glass top header, Pure 3D toggle (P), Showcase launcher, Quick PNG & Library

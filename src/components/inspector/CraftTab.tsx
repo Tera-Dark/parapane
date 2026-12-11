@@ -1,3 +1,4 @@
+import { Monitor, Smartphone, Sparkles } from 'lucide-react';
 import type { Translations } from '../../i18n/translations';
 import type { AspectRatioId, CardCraft, ParticleFxId } from '../../types/card';
 import { ASPECT_RATIOS } from '../../types/card';
@@ -8,12 +9,31 @@ interface CraftTabProps {
   gyroEnabled: boolean;
   onUpdateCraft: (patch: Partial<CardCraft>) => void;
   onToggleGyro: () => void;
+  onApplyWallpaperWorkflow: (targetRatio?: '9:20' | '9:16' | '16:9', fitCoverOnly?: boolean) => void;
+  onOpenWallpaperExport: () => void;
 }
 
-const ASPECT_LIST: AspectRatioId[] = ['64:100', '2:3', '3:4', '1:1', 'custom'];
+const CARD_ASPECT_LIST: AspectRatioId[] = ['64:100', '2:3', '3:4', '1:1', 'custom'];
+const WALLPAPER_ASPECT_LIST: {
+  id: '9:20' | '9:16' | '16:9';
+  icon: typeof Smartphone;
+  tagKey: 'ratioPhone209Tag' | 'ratioPhone169Tag' | 'ratioDesktop169Tag';
+}[] = [
+  { id: '9:20', icon: Smartphone, tagKey: 'ratioPhone209Tag' },
+  { id: '9:16', icon: Smartphone, tagKey: 'ratioPhone169Tag' },
+  { id: '16:9', icon: Monitor, tagKey: 'ratioDesktop169Tag' },
+];
 const FX_LIST: ParticleFxId[] = ['none', 'fairy_motes', 'stars', 'embers', 'rain'];
 
-export function CraftTab({ t, craft, gyroEnabled, onUpdateCraft, onToggleGyro }: CraftTabProps) {
+export function CraftTab({
+  t,
+  craft,
+  gyroEnabled,
+  onUpdateCraft,
+  onToggleGyro,
+  onApplyWallpaperWorkflow,
+  onOpenWallpaperExport,
+}: CraftTabProps) {
   return (
     <div className="space-y-4">
       <div className="space-y-2.5">
@@ -21,7 +41,7 @@ export function CraftTab({ t, craft, gyroEnabled, onUpdateCraft, onToggleGyro }:
           {t.craft.aspectRatio}
         </span>
         <div className="grid grid-cols-5 gap-1">
-          {ASPECT_LIST.map((ratio) => {
+          {CARD_ASPECT_LIST.map((ratio) => {
             const active = craft.aspectRatio === ratio;
             const isCustom = ratio === 'custom';
             return (
@@ -95,6 +115,87 @@ export function CraftTab({ t, craft, gyroEnabled, onUpdateCraft, onToggleGyro }:
             </div>
           </div>
         )}
+
+        {/* Wallpaper Format Selector */}
+        <div className="pt-1 space-y-1.5">
+          <span className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            {t.craft.wallpaperRatiosLabel}
+          </span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {WALLPAPER_ASPECT_LIST.map(({ id, icon: Icon, tagKey }) => {
+              const active = craft.aspectRatio === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onApplyWallpaperWorkflow(id, false)}
+                  aria-pressed={active}
+                  className={`py-2 px-2 rounded-[14px] text-center cursor-pointer transition-all ${
+                    active
+                      ? 'apple-glass-prominent'
+                      : 'apple-glass-card text-slate-800 dark:text-slate-200 hover:bg-white/75 dark:hover:bg-white/[0.12]'
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-1 font-mono-code text-[11px] font-semibold">
+                    <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>{id}</span>
+                  </div>
+                  <div className="text-[9.5px] opacity-75 mt-0.5 truncate">{t.craft[tagKey]}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 4D Wallpaper Quick Workflow Card */}
+        <div className="p-3 rounded-[16px] apple-glass-card space-y-2.5">
+          <div className="flex items-start gap-2">
+            <div className="w-7 h-7 rounded-full apple-glass-tinted flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[12px] font-semibold text-slate-900 dark:text-slate-100">
+                {t.craft.wallpaperWorkflowTitle}
+              </div>
+              <p className="text-[10.5px] text-slate-600 dark:text-slate-300 leading-snug mt-0.5">
+                {t.craft.wallpaperWorkflowDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onApplyWallpaperWorkflow('9:20', false)}
+              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
+            >
+              {t.craft.phoneWallpaperModeBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => onApplyWallpaperWorkflow('16:9', false)}
+              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
+            >
+              {t.craft.desktopWallpaperModeBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => onApplyWallpaperWorkflow(undefined, true)}
+              className="h-8 px-2 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-800 dark:text-slate-100 truncate cursor-pointer"
+            >
+              {t.craft.fitCoverBtn}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenWallpaperExport}
+            className="w-full h-8 px-3 rounded-full apple-glass-tinted text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t.craft.openWallpaperExportBtn}</span>
+          </button>
+        </div>
       </div>
 
       <div className="space-y-3 pt-2 border-t border-slate-900/8 dark:border-white/10">

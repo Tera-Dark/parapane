@@ -32,6 +32,11 @@ import {
   exportShareCardPNG,
   exportTransparentPNG,
 } from './utils/canvasExporter';
+import {
+  exportFullBleedWallpaperPNG,
+  exportLoopingVideoWallpaper,
+  exportWallpaperEnginePackage,
+} from './utils/wallpaperExporter';
 import { deserializeProject, serializeProject } from './utils/projectSerializer';
 import { createDefaultRelayProfile } from './utils/relayImageApi';
 import {
@@ -66,7 +71,9 @@ export default function App() {
   const [focusedLayer, setFocusedLayer] = useState<ExplodedLayerId | null>(null);
   const [gyroEnabled, setGyroEnabled] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportInitialTab, setExportInitialTab] = useState<'wallpaper' | 'card'>('card');
   const [exportBusy, setExportBusy] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{ label: string; pct: number } | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
@@ -113,6 +120,7 @@ export default function App() {
     handleUpdateCraft,
     handleApplyGeneratedLayer,
     handleApplySplitPlanMeta,
+    handleApplyWallpaperWorkflow,
     handleImportProjectFile,
   } = useCardProject(locale, t, showToast);
 
@@ -470,6 +478,14 @@ export default function App() {
             gyroEnabled={gyroEnabled}
             onUpdateCraft={handleUpdateCraft}
             onToggleGyro={handleToggleGyro}
+            onApplyWallpaperWorkflow={(ratio, fitOnly) => {
+              void handleApplyWallpaperWorkflow(ratio, fitOnly);
+            }}
+            onOpenWallpaperExport={() => {
+              setMobileTab(null);
+              setExportInitialTab('wallpaper');
+              setExportOpen(true);
+            }}
           />
         );
     }
@@ -521,6 +537,8 @@ export default function App() {
         onToggleLocale={() => setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'))}
         onOpenExport={() => {
           setMobileTab(null);
+          const isWallpaperRatio = ['9:20', '9:16', '16:9'].includes(project.craft.aspectRatio);
+          setExportInitialTab(isWallpaperRatio ? 'wallpaper' : 'card');
           setExportOpen(true);
         }}
       />
@@ -711,6 +729,9 @@ export default function App() {
         open={exportOpen}
         busy={exportBusy}
         t={t}
+        activeAspectRatio={project.craft.aspectRatio}
+        initialTab={exportInitialTab}
+        exportProgress={exportProgress}
         onClose={() => setExportOpen(false)}
         onExportSharePng={(scale) =>
           handleExportAction(
@@ -767,6 +788,48 @@ export default function App() {
               setExportBusy(false);
             });
         }}
+        onExportWallpaperEngine={(target) => {
+          setExportBusy(true);
+          setExportProgress({ label: t.exportModal.weTitle, pct: 5 });
+          void exportWallpaperEnginePackage(project, target, (pct) => {
+            setExportProgress({ label: t.exportModal.weTitle, pct });
+          })
+            .then(() => {
+              setExportOpen(false);
+              showToast(t.toasts.weExported);
+            })
+            .catch(() => {
+              showToast(t.toasts.exportFailed);
+            })
+            .finally(() => {
+              setExportBusy(false);
+              setExportProgress(null);
+            });
+        }}
+        onExportLoopingVideo={(target, durationSec) => {
+          setExportBusy(true);
+          setExportProgress({ label: t.exportModal.videoTitle, pct: 2 });
+          void exportLoopingVideoWallpaper(project, target, durationSec, (pct) => {
+            setExportProgress({ label: t.exportModal.videoTitle, pct });
+          })
+            .then(({ ext }) => {
+              setExportOpen(false);
+              showToast(t.toasts.videoExported(ext));
+            })
+            .catch(() => {
+              showToast(t.toasts.exportFailed);
+            })
+            .finally(() => {
+              setExportBusy(false);
+              setExportProgress(null);
+            });
+        }}
+        onExportLockDepthPng={(target) =>
+          handleExportAction(
+            () => exportFullBleedWallpaperPNG(project, target, true),
+            t.exportModal.lockDepthTitle
+          )
+        }
         onSaveProjectJson={handleSaveProjectJson}
         onTriggerImportProject={() => projectFileInputRef.current?.click()}
       />
