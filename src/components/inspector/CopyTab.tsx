@@ -1,18 +1,30 @@
 import type { Translations } from '../../i18n/translations';
 import type { CardCopy, Locale } from '../../types/card';
 import { ACCENT_SWATCHES } from '../../types/card';
+import { PureModeNotice } from './PureModeNotice';
 
 interface CopyTabProps {
   t: Translations;
   locale: Locale;
   copy: CardCopy;
+  pureMode: boolean;
   onUpdateCopy: (patch: Partial<CardCopy>) => void;
   onFillTemplateCopy: () => void;
+  onExitPureMode: () => void;
 }
 
-export function CopyTab({ t, locale, copy, onUpdateCopy, onFillTemplateCopy }: CopyTabProps) {
+export function CopyTab({
+  t,
+  locale,
+  copy,
+  pureMode,
+  onUpdateCopy,
+  onFillTemplateCopy,
+  onExitPureMode,
+}: CopyTabProps) {
   return (
     <div className="space-y-3.5">
+      <PureModeNotice t={t} pureMode={pureMode} onExitPureMode={onExitPureMode} />
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label

@@ -20,8 +20,11 @@ import {
   deserializeProject,
   loadDraftFromStorage,
   saveDraftToStorage,
+  serializeProject,
 } from '../utils/projectSerializer';
+import { loadAutoDraftRecord, saveAutoDraftRecord } from '../utils/resourceStore';
 import {
+  buildProjectStateFromSamplePack,
   getSamplePackPreset,
   resolveProcessedSampleUrl,
   SAMPLE_PACKS,
@@ -49,6 +52,7 @@ export function presetToLayerConfig(
     alphaMode: p.alphaMode,
     tolerance: p.tolerance,
     feather: p.feather,
+    edgeChoke: 0,
     blend: 'normal',
     zOffset: 0,
     sourceUrl: p.url,
@@ -57,35 +61,43 @@ export function presetToLayerConfig(
   };
 }
 
-function buildInitialProject(locale: Locale): CardProjectState {
-  const pack = SAMPLE_PACKS[0];
-  const presets = getSamplePackPreset(pack.id);
-  const base: CardProjectState = {
-    scene: pack.recommendedScene,
-    template: pack.recommendedTemplate,
-    coating: pack.recommendedCoating,
-    samplePackId: pack.id,
-    copy: locale === 'zh' ? { ...pack.copyZh } : { ...pack.copyEn },
-    craft: {
-      aspectRatio: '64:100',
-      depth: 1.2,
-      radius: 20,
-      borderThick: 1.5,
-      hole: false,
-      grommet: 'silver',
-      fx: pack.recommendedFx,
-      livingMotion: true,
-    },
-    layers: {
-      l1: presetToLayerConfig('l1', presets.l1, locale),
-      l2: presetToLayerConfig('l2', presets.l2, locale),
-      l3: presetToLayerConfig('l3', presets.l3, locale),
-      l4: presetToLayerConfig('l4', presets.l4, locale),
-    },
+function readUrlLaunchOverride(): {
+  hasPackOverride: boolean;
+  packId: string | null;
+  pureOverride: boolean | null;
+  sceneOverride: SceneId | null;
+} {
+  if (typeof window === 'undefined') {
+    return { hasPackOverride: false, packId: null, pureOverride: null, sceneOverride: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawPack = params.get('pack')?.trim() ?? '';
+  const matchedPack = rawPack && SAMPLE_PACKS.some((p) => p.id === rawPack) ? rawPack : null;
+  const rawPure = params.get('pure');
+  const pureOverride = rawPure === '1' || rawPure === 'true' ? true : rawPure === '0' || rawPure === 'false' ? false : null;
+  const rawScene = params.get('scene') as SceneId | null;
+  const sceneOverride = rawScene && SCENE_ORDER.includes(rawScene) ? rawScene : null;
+  return {
+    hasPackOverride: Boolean(matchedPack),
+    packId: matchedPack,
+    pureOverride,
+    sceneOverride,
   };
+}
+
+function buildInitialProject(locale: Locale): { state: CardProjectState; hasUrlPackOverride: boolean } {
+  const urlOverride = readUrlLaunchOverride();
+  if (urlOverride.hasPackOverride && urlOverride.packId) {
+    const state = buildProjectStateFromSamplePack(urlOverride.packId, locale);
+    if (urlOverride.pureOverride !== null) state.craft.pureMode = urlOverride.pureOverride;
+    if (urlOverride.sceneOverride) state.scene = urlOverride.sceneOverride;
+    return { state, hasUrlPackOverride: true };
+  }
+
+  const base = buildProjectStateFromSamplePack(SAMPLE_PACKS[0].id, locale);
 
   const saved = loadDraftFromStorage();
-  if (!saved) return base;
+  if (!saved) return { state: base, hasUrlPackOverride: false };
 
   // Refresh built-in sample pack asset URLs so stale cached paths from prior builds never break
   if (saved.samplePackId && SAMPLE_PACKS.some((p) => p.id === saved.samplePackId)) {
@@ -104,38 +116,93 @@ function buildInitialProject(locale: Locale): CardProjectState {
     }
   }
 
-  return saved;
+  return { state: saved, hasUrlPackOverride: false };
 }
+
+const DISCRETE_CRAFT_KEYS = new Set<keyof CardCraft>([
+  'aspectRatio',
+  'hole',
+  'grommet',
+  'fx',
+  'livingMotion',
+  'pureMode',
+]);
+
+const DISCRETE_LAYER_KEYS = new Set<keyof LayerConfig>([
+  'visible',
+  'alphaMode',
+  'feather',
+  'edgeChoke',
+  'blend',
+]);
 
 export function useCardProject(
   locale: Locale,
   t: Translations,
   showToast: (msg: string) => void
 ) {
+  const initialLaunchRef = useRef<{ state: CardProjectState; hasUrlPackOverride: boolean } | null>(
+    null
+  );
+  if (!initialLaunchRef.current) {
+    initialLaunchRef.current = buildInitialProject(locale);
+  }
+
   const [historyState, dispatch] = useReducer(
     cardProjectReducer,
-    locale,
-    (initialLocale) => createCardHistoryState(buildInitialProject(initialLocale))
+    initialLaunchRef.current.state,
+    (initialProject) => createCardHistoryState(initialProject)
   );
 
   const project = historyState.project;
   const projectRef = useRef(project);
   projectRef.current = project;
+  const hasUrlPackOverrideRef = useRef(initialLaunchRef.current.hasUrlPackOverride);
 
-  // Auto-run smart alpha matting on initial mount for layers pending matting
+  const burstTimerRef = useRef<number | null>(null);
+  const inBurstRef = useRef(false);
+
+  const resetHistoryBurst = useCallback(() => {
+    if (burstTimerRef.current !== null) {
+      window.clearTimeout(burstTimerRef.current);
+      burstTimerRef.current = null;
+    }
+    inBurstRef.current = false;
+  }, []);
+
+  // Hydrate stripped localStorage draft from IndexedDB + run pending smart matting on mount
   useEffect(() => {
     let cancelled = false;
     async function hydrateInitialLayers() {
-      const initial = projectRef.current;
+      let working = projectRef.current;
+
+      if (!hasUrlPackOverrideRef.current) {
+        const hadStrippedLayer = ALL_LAYER_KEYS.some(
+          (k) => Boolean(working.layers[k].fileName && !working.layers[k].sourceUrl)
+        );
+        const hasLocalDraft = Boolean(loadDraftFromStorage());
+        if (hadStrippedLayer || !hasLocalDraft) {
+          const idbFile = await loadAutoDraftRecord();
+          if (!cancelled && idbFile) {
+            const parsed = deserializeProject(JSON.stringify(idbFile));
+            if (parsed.ok) {
+              working = parsed.project;
+              dispatch({ type: 'HYDRATE_SILENT', updater: () => parsed.project });
+            }
+          }
+        }
+      }
+
       const updates: Partial<Record<LayerKey, string>> = {};
       for (const k of ALL_LAYER_KEYS) {
-        const layer = initial.layers[k];
-        if (layer.sourceUrl && !layer.processedUrl) {
+        const layer = working.layers[k];
+        if (layer.sourceUrl && (!layer.processedUrl || layer.alphaMode !== 'none')) {
           try {
             updates[k] = await processImageWithMatting(layer.sourceUrl, {
               mode: layer.alphaMode,
               tolerance: layer.tolerance,
               feather: layer.feather,
+              edgeChoke: layer.edgeChoke ?? 0,
             });
           } catch {
             updates[k] = layer.sourceUrl;
@@ -148,7 +215,7 @@ export function useCardProject(
           updater: (prev) => {
             const nextLayers = { ...prev.layers };
             for (const k of Object.keys(updates) as LayerKey[]) {
-              if (nextLayers[k].sourceUrl && !nextLayers[k].processedUrl) {
+              if (nextLayers[k].sourceUrl) {
                 nextLayers[k] = { ...nextLayers[k], processedUrl: updates[k]! };
               }
             }
@@ -163,20 +230,50 @@ export function useCardProject(
     };
   }, []);
 
-  // Debounced auto-save draft to localStorage
+  // Debounced auto-save draft to localStorage + full IndexedDB snapshot (never loses heavy uploads)
   useEffect(() => {
     const id = window.setTimeout(() => {
       saveDraftToStorage(project);
-    }, 350);
+      void saveAutoDraftRecord(serializeProject(project)).catch(() => {
+        // Fallback already attempted in localStorage
+      });
+    }, 400);
     return () => window.clearTimeout(id);
   }, [project]);
 
-  const commitChange = useCallback((updater: (prev: CardProjectState) => CardProjectState) => {
-    dispatch({ type: 'COMMIT', updater });
+  const commitChange = useCallback(
+    (updater: (prev: CardProjectState) => CardProjectState) => {
+      resetHistoryBurst();
+      dispatch({ type: 'COMMIT', updater });
+    },
+    [resetHistoryBurst]
+  );
+
+  const commitCoalesced = useCallback((updater: (prev: CardProjectState) => CardProjectState) => {
+    if (!inBurstRef.current) {
+      inBurstRef.current = true;
+      dispatch({ type: 'COMMIT', updater });
+    } else {
+      dispatch({ type: 'UPDATE_TRANSIENT', updater });
+    }
+    if (burstTimerRef.current !== null) {
+      window.clearTimeout(burstTimerRef.current);
+    }
+    burstTimerRef.current = window.setTimeout(() => {
+      inBurstRef.current = false;
+      burstTimerRef.current = null;
+    }, 600);
   }, []);
 
-  const handleUndo = useCallback(() => dispatch({ type: 'UNDO' }), []);
-  const handleRedo = useCallback(() => dispatch({ type: 'REDO' }), []);
+  const handleUndo = useCallback(() => {
+    resetHistoryBurst();
+    dispatch({ type: 'UNDO' });
+  }, [resetHistoryBurst]);
+
+  const handleRedo = useCallback(() => {
+    resetHistoryBurst();
+    dispatch({ type: 'REDO' });
+  }, [resetHistoryBurst]);
 
   const loadFileIntoLayer = useCallback(
     async (file: File, layerKey: LayerKey) => {
@@ -296,21 +393,44 @@ export function useCardProject(
           mode: nextLayer.alphaMode,
           tolerance: nextLayer.tolerance,
           feather: nextLayer.feather,
+          edgeChoke: nextLayer.edgeChoke ?? 0,
         });
       }
 
-      dispatch({
-        type: 'UPDATE_TRANSIENT',
-        updater: (prev) => ({
+      const patchKeys = Object.keys(patch) as (keyof LayerConfig)[];
+      const isDiscrete =
+        patchKeys.length > 0 && patchKeys.every((k) => DISCRETE_LAYER_KEYS.has(k));
+
+      const applyFn = isDiscrete ? commitChange : commitCoalesced;
+      applyFn((prev) => ({
+        ...prev,
+        layers: {
+          ...prev.layers,
+          [key]: nextLayer,
+        },
+      }));
+    },
+    [commitChange, commitCoalesced]
+  );
+
+  const handleSwapLayers = useCallback(
+    (a: LayerKey, b: LayerKey) => {
+      if (a === b) return;
+      commitChange((prev) => {
+        const layerA = prev.layers[a];
+        const layerB = prev.layers[b];
+        return {
           ...prev,
+          samplePackId: null,
           layers: {
             ...prev.layers,
-            [key]: nextLayer,
+            [a]: { ...layerB, id: a },
+            [b]: { ...layerA, id: b },
           },
-        }),
+        };
       });
     },
-    []
+    [commitChange]
   );
 
   const handleClearLayer = useCallback(
@@ -382,27 +502,24 @@ export function useCardProject(
 
   const handleUpdateCustomSvg = useCallback(
     (behindSvg: string | null, frontSvg: string | null) => {
-      dispatch({
-        type: 'UPDATE_TRANSIENT',
-        updater: (prev) => ({
-          ...prev,
-          customBehindSvg: behindSvg,
-          customFrontSvg: frontSvg,
-        }),
-      });
+      commitCoalesced((prev) => ({
+        ...prev,
+        customBehindSvg: behindSvg,
+        customFrontSvg: frontSvg,
+      }));
     },
-    []
+    [commitCoalesced]
   );
 
-  const handleUpdateCopy = useCallback((patch: Partial<CardCopy>) => {
-    dispatch({
-      type: 'UPDATE_TRANSIENT',
-      updater: (prev) => ({
+  const handleUpdateCopy = useCallback(
+    (patch: Partial<CardCopy>) => {
+      commitCoalesced((prev) => ({
         ...prev,
         copy: { ...prev.copy, ...patch },
-      }),
-    });
-  }, []);
+      }));
+    },
+    [commitCoalesced]
+  );
 
   const handleFillTemplateCopy = useCallback(() => {
     commitChange((prev) => ({
@@ -419,15 +536,19 @@ export function useCardProject(
     [commitChange]
   );
 
-  const handleUpdateCraft = useCallback((patch: Partial<CardCraft>) => {
-    dispatch({
-      type: 'UPDATE_TRANSIENT',
-      updater: (prev) => ({
+  const handleUpdateCraft = useCallback(
+    (patch: Partial<CardCraft>) => {
+      const patchKeys = Object.keys(patch) as (keyof CardCraft)[];
+      const isDiscrete =
+        patchKeys.length > 0 && patchKeys.every((k) => DISCRETE_CRAFT_KEYS.has(k));
+      const applyFn = isDiscrete ? commitChange : commitCoalesced;
+      applyFn((prev) => ({
         ...prev,
         craft: { ...prev.craft, ...patch },
-      }),
-    });
-  }, []);
+      }));
+    },
+    [commitChange, commitCoalesced]
+  );
 
   const handleApplyGeneratedLayer = useCallback(
     (key: LayerKey, rawUrl: string, processedUrl: string, fileName: string, zOffset?: number) => {
@@ -562,6 +683,7 @@ export function useCardProject(
             mode: l.alphaMode,
             tolerance: l.tolerance,
             feather: l.feather,
+            edgeChoke: l.edgeChoke ?? 0,
           });
         }
       }
@@ -585,6 +707,7 @@ export function useCardProject(
     handleBatchFiles,
     handleSelectSamplePack,
     handleUpdateLayer,
+    handleSwapLayers,
     handleClearLayer,
     handleResetLayer,
     handleSelectScene,

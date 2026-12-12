@@ -56,6 +56,10 @@ export interface RelayApiProfile {
   apiKey: string;
   authHeader?: string;
   customHeaders?: Record<string, string>;
+  plannerProtocol?: Exclude<RelayProtocol, 'openai-images'>;
+  plannerBaseUrl?: string;
+  plannerModel?: string;
+  plannerApiKey?: string;
 }
 
 export interface SplitLayerPlanItem {
@@ -86,6 +90,7 @@ export interface LayerConfig {
   alphaMode: AlphaMode;
   tolerance: number;
   feather: boolean;
+  edgeChoke?: number;
   blend: BlendMode;
   zOffset: number;
   sourceUrl: string | null;
@@ -140,6 +145,7 @@ export interface SerializedLayer {
   alphaMode: AlphaMode;
   tolerance: number;
   feather: boolean;
+  edgeChoke?: number;
   blend: BlendMode;
   zOffset: number;
   sourceUrl: string | null;

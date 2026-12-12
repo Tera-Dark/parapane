@@ -1,10 +1,6 @@
 import { LayoutGrid, Layers, Sliders, Sparkles, Type, Wand2, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AcrylicCardStage } from './components/AcrylicCardStage';
-import { AiSplitPanel } from './components/AiSplitPanel';
-import { ExportModal } from './components/ExportModal';
-import { ResourceManagerDrawer } from './components/ResourceManagerDrawer';
-import { ShowcaseGalleryModal } from './components/ShowcaseGalleryModal';
 import { TopBar } from './components/TopBar';
 import { CopyTab } from './components/inspector/CopyTab';
 import { CraftTab } from './components/inspector/CraftTab';
@@ -26,24 +22,33 @@ import { isWallpaperAspect, SCENE_META } from './types/card';
 import { mountParaPaneAgentBridge } from './utils/agentBridge';
 import {
   copyCardPNGToClipboard,
+  exportDieCutVectorSVG,
   exportGalleryScenePNG,
   exportIndividualLayersPNG,
   exportPrintDieCutPNG,
   exportShareCardPNG,
   exportTransparentPNG,
 } from './utils/canvasExporter';
-import {
-  exportFullBleedWallpaperPNG,
-  exportLoopingVideoWallpaper,
-  exportWallpaperEnginePackage,
-} from './utils/wallpaperExporter';
 import { deserializeProject, serializeProject } from './utils/projectSerializer';
-import { createDefaultRelayProfile } from './utils/relayImageApi';
+import { loadNonSecretRelayProfile, saveNonSecretRelayProfile } from './utils/relayImageApi';
 import {
   getSamplePackPreset,
   resolveProcessedSampleUrl,
   SAMPLE_PACKS,
 } from './utils/samplePacks';
+
+const AiSplitPanel = lazy(() =>
+  import('./components/AiSplitPanel').then((m) => ({ default: m.AiSplitPanel }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const ResourceManagerDrawer = lazy(() =>
+  import('./components/ResourceManagerDrawer').then((m) => ({ default: m.ResourceManagerDrawer }))
+);
+const ShowcaseGalleryModal = lazy(() =>
+  import('./components/ShowcaseGalleryModal').then((m) => ({ default: m.ShowcaseGalleryModal }))
+);
 
 const DOCK_TABS: { id: InspectorTab; icon: typeof Layers }[] = [
   { id: 'layers', icon: Layers },
@@ -80,8 +85,10 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [relayProfile, setRelayProfile] = useState<RelayApiProfile>(() =>
-    createDefaultRelayProfile()
+    loadNonSecretRelayProfile()
   );
+
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const singleFileInputRef = useRef<HTMLInputElement>(null);
@@ -109,6 +116,7 @@ export default function App() {
     handleBatchFiles,
     handleSelectSamplePack,
     handleUpdateLayer,
+    handleSwapLayers,
     handleClearLayer,
     handleResetLayer,
     handleSelectScene,
@@ -147,6 +155,10 @@ export default function App() {
       // ignore
     }
   }, [locale]);
+
+  useEffect(() => {
+    saveNonSecretRelayProfile(relayProfile);
+  }, [relayProfile]);
 
   const quickSaveRef = useRef<(() => Promise<void>) | null>(null);
   quickSaveRef.current = () => library.handleSaveCurrentCard(false);
@@ -204,17 +216,17 @@ export default function App() {
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault();
-        setExportOpen((prev) => !prev);
+        if (!exportBusy) setExportOpen((prev) => !prev);
         return;
       }
       if (e.key === 'Escape') {
-        setExportOpen(false);
+        if (!exportBusy) setExportOpen(false);
         setLibraryOpen(false);
         setShowcaseOpen(false);
         setMobileTab(null);
         return;
       }
-      if (isTyping) return;
+      if (isTyping || exportOpen || libraryOpen || showcaseOpen) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -252,7 +264,18 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commitChange, handleRedo, handleTogglePureMode, handleUndo, showToast, t]);
+  }, [
+    commitChange,
+    exportBusy,
+    exportOpen,
+    handleRedo,
+    handleTogglePureMode,
+    handleUndo,
+    libraryOpen,
+    showToast,
+    showcaseOpen,
+    t,
+  ]);
 
   const handleToggleGyro = useCallback(async () => {
     if (!gyroEnabled) {
@@ -325,6 +348,8 @@ export default function App() {
         copy: locale === 'zh' ? { ...meta.copyZh } : { ...meta.copyEn },
         craft: {
           aspectRatio: meta.recommendedAspectRatio ?? '64:100',
+          customWidthMm: meta.recommendedCustomWidthMm,
+          customHeightMm: meta.recommendedCustomHeightMm,
           depth: 1.2,
           radius: 20,
           borderThick: 1.5,
@@ -332,7 +357,7 @@ export default function App() {
           grommet: 'silver',
           fx: meta.recommendedFx,
           livingMotion: false,
-          pureMode: Boolean(pureModeOverride),
+          pureMode: pureModeOverride ?? Boolean(meta.recommendedPureMode),
         },
         layers: {
           l1: { ...presetToLayerConfig('l1', presets.l1, locale), processedUrl: resolvedMap.l1 },
@@ -343,8 +368,8 @@ export default function App() {
       };
 
       await handleExportAction(
-        () => exportShareCardPNG(packState, 2),
-        `${locale === 'zh' ? meta.nameZh : meta.nameEn} PNG`
+        () => exportShareCardPNG(packState, 3),
+        `3× ${locale === 'zh' ? meta.nameZh : meta.nameEn} PNG`
       );
     },
     [handleExportAction, locale]
@@ -410,21 +435,42 @@ export default function App() {
     });
   }, [commitChange, handleApplySplitPlanMeta, handleUpdateCopy, handleUpdateCraft, projectRef]);
 
+  const handleCopyShareLink = useCallback(() => {
+    const packId = projectRef.current.samplePackId;
+    if (!packId) return;
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('pack', packId);
+    if (projectRef.current.craft.pureMode) {
+      url.searchParams.set('pure', '1');
+    }
+    const href = url.toString();
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(href).then(() => showToast(t.toasts.shareLinkCopied));
+    } else {
+      window.prompt(t.actions.copyShareLink, href);
+    }
+  }, [projectRef, showToast, t]);
+
   const renderInspectorTab = (tab: InspectorTab) => {
     switch (tab) {
       case 'ai':
         return (
-          <AiSplitPanel
-            t={t}
-            aspectRatio={project.craft.aspectRatio}
-            currentHeroUrl={project.layers.l3.processedUrl ?? project.layers.l3.sourceUrl}
-            profile={relayProfile}
-            onUpdateProfile={(patch) => setRelayProfile((prev) => ({ ...prev, ...patch }))}
-            onReplaceProfile={setRelayProfile}
-            onApplyGeneratedLayer={handleApplyGeneratedLayer}
-            onApplySplitPlanMeta={handleApplySplitPlanMeta}
-            onNotify={showToast}
-          />
+          <Suspense fallback={null}>
+            <AiSplitPanel
+              t={t}
+              aspectRatio={project.craft.aspectRatio}
+              customWidthMm={project.craft.customWidthMm}
+              customHeightMm={project.craft.customHeightMm}
+              currentHeroUrl={project.layers.l3.processedUrl ?? project.layers.l3.sourceUrl}
+              profile={relayProfile}
+              onUpdateProfile={(patch) => setRelayProfile((prev) => ({ ...prev, ...patch }))}
+              onReplaceProfile={setRelayProfile}
+              onApplyGeneratedLayer={handleApplyGeneratedLayer}
+              onApplySplitPlanMeta={handleApplySplitPlanMeta}
+              onNotify={showToast}
+            />
+          </Suspense>
         );
       case 'layers':
         return (
@@ -436,6 +482,7 @@ export default function App() {
             exploded={exploded}
             focusedLayer={focusedLayer}
             onSelectSamplePack={handleSelectSamplePack}
+            onCopyShareLink={handleCopyShareLink}
             onSelectFocusedLayer={handleSelectFocusedLayer}
             onTriggerBatchUpload={() => batchFileInputRef.current?.click()}
             onTriggerLayerUpload={(key) => {
@@ -443,6 +490,7 @@ export default function App() {
               singleFileInputRef.current?.click();
             }}
             onUpdateLayer={handleUpdateLayer}
+            onSwapLayers={handleSwapLayers}
             onClearLayer={handleClearLayer}
             onResetLayer={handleResetLayer}
             onSaveLayerToVault={(key) => {
@@ -457,10 +505,12 @@ export default function App() {
             template={project.template}
             copy={project.copy}
             craft={project.craft}
+            pureMode={Boolean(project.craft.pureMode)}
             customBehindSvg={project.customBehindSvg}
             customFrontSvg={project.customFrontSvg}
             onSelectTemplate={handleSelectTemplate}
             onUpdateCustomSvg={handleUpdateCustomSvg}
+            onExitPureMode={handleTogglePureMode}
             onNotify={showToast}
           />
         );
@@ -470,8 +520,10 @@ export default function App() {
             t={t}
             locale={locale}
             copy={project.copy}
+            pureMode={Boolean(project.craft.pureMode)}
             onUpdateCopy={handleUpdateCopy}
             onFillTemplateCopy={handleFillTemplateCopy}
+            onExitPureMode={handleTogglePureMode}
           />
         );
       case 'optical':
@@ -479,7 +531,9 @@ export default function App() {
           <OpticalTab
             t={t}
             coating={project.coating}
+            pureMode={Boolean(project.craft.pureMode)}
             onSelectCoating={handleSelectCoating}
+            onExitPureMode={handleTogglePureMode}
           />
         );
       case 'craft':
@@ -571,6 +625,7 @@ export default function App() {
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
         <AcrylicCardStage
           t={t}
+          locale={locale}
           state={project}
           exploded={exploded}
           showSafeZone={showSafeZone}
@@ -680,173 +735,210 @@ export default function App() {
         </div>
       </nav>
 
-      <ShowcaseGalleryModal
-        open={showcaseOpen}
-        t={t}
-        locale={locale}
-        activePackId={project.samplePackId}
-        onClose={() => setShowcaseOpen(false)}
-        onQuickExportPackPng={(packId, pureMode) => {
-          void handleQuickExportPackPng(packId, pureMode);
-        }}
-        onSelectPack={(packId) => {
-          void handleSelectSamplePack(packId);
-        }}
-      />
+      <Suspense fallback={null}>
+        {showcaseOpen && (
+          <ShowcaseGalleryModal
+            open={showcaseOpen}
+            t={t}
+            locale={locale}
+            activePackId={project.samplePackId}
+            onClose={() => setShowcaseOpen(false)}
+            onQuickExportPackPng={(packId, pureMode) => {
+              void handleQuickExportPackPng(packId, pureMode);
+            }}
+            onSelectPack={(packId) => {
+              void handleSelectSamplePack(packId);
+            }}
+          />
+        )}
 
-      <ResourceManagerDrawer
-        open={libraryOpen}
-        t={t}
-        cards={library.savedCards}
-        assets={library.vaultAssets}
-        activeCardId={library.activeCardId}
-        activeCardTitle={project.copy.title}
-        saving={library.savingCard}
-        onClose={() => setLibraryOpen(false)}
-        onSaveCurrentCard={(saveAsNew) => {
-          void library.handleSaveCurrentCard(saveAsNew);
-        }}
-        onNewBlankCard={library.handleNewBlankCard}
-        onOpenCard={(record) => {
-          void library.handleOpenSavedCard(record);
-        }}
-        onDuplicateCard={(record) => {
-          void library.handleDuplicateSavedCard(record);
-        }}
-        onRenameCard={(id, nextName) => {
-          void library.handleRenameSavedCard(id, nextName);
-        }}
-        onDeleteCard={(id) => {
-          void library.handleDeleteSavedCard(id);
-        }}
-        onExportSingleCard={library.handleExportSingleSavedCard}
-        onExportWorkspaceBackup={library.handleExportWorkspaceBackup}
-        onImportWorkspaceFile={(file) => {
-          void library.handleImportWorkspaceFile(file);
-        }}
-        onUploadVaultFiles={(files, category) => {
-          void library.handleUploadVaultFiles(files, category);
-        }}
-        onCollectCurrentLayers={() => {
-          void library.handleCollectCurrentLayers();
-        }}
-        onApplyAssetToLayer={(asset, target) => {
-          void library.handleApplyAssetToLayer(asset, target);
-        }}
-        onApplySvgAsset={library.handleApplySvgAsset}
-        onDeleteAsset={(id) => {
-          void library.handleDeleteVaultAsset(id);
-        }}
-      />
+        {libraryOpen && (
+          <ResourceManagerDrawer
+            open={libraryOpen}
+            t={t}
+            cards={library.savedCards}
+            assets={library.vaultAssets}
+            activeCardId={library.activeCardId}
+            activeCardTitle={project.copy.title}
+            saving={library.savingCard}
+            onClose={() => setLibraryOpen(false)}
+            onSaveCurrentCard={(saveAsNew) => {
+              void library.handleSaveCurrentCard(saveAsNew);
+            }}
+            onNewBlankCard={library.handleNewBlankCard}
+            onOpenCard={(record) => {
+              void library.handleOpenSavedCard(record);
+            }}
+            onDuplicateCard={(record) => {
+              void library.handleDuplicateSavedCard(record);
+            }}
+            onRenameCard={(id, nextName) => {
+              void library.handleRenameSavedCard(id, nextName);
+            }}
+            onDeleteCard={(id) => {
+              void library.handleDeleteSavedCard(id);
+            }}
+            onExportSingleCard={library.handleExportSingleSavedCard}
+            onExportWorkspaceBackup={library.handleExportWorkspaceBackup}
+            onImportWorkspaceFile={(file) => {
+              void library.handleImportWorkspaceFile(file);
+            }}
+            onUploadVaultFiles={(files, category) => {
+              void library.handleUploadVaultFiles(files, category);
+            }}
+            onCollectCurrentLayers={() => {
+              void library.handleCollectCurrentLayers();
+            }}
+            onApplyAssetToLayer={(asset, target) => {
+              void library.handleApplyAssetToLayer(asset, target);
+            }}
+            onApplySvgAsset={library.handleApplySvgAsset}
+            onDeleteAsset={(id) => {
+              void library.handleDeleteVaultAsset(id);
+            }}
+          />
+        )}
 
-      <ExportModal
-        open={exportOpen}
-        busy={exportBusy}
-        t={t}
-        activeAspectRatio={project.craft.aspectRatio}
-        initialTab={exportInitialTab}
-        exportProgress={exportProgress}
-        onClose={() => setExportOpen(false)}
-        onExportSharePng={(scale) =>
-          handleExportAction(
-            () => exportShareCardPNG(project, scale),
-            `${scale}× ${t.exportModal.shareTitle}`
-          )
-        }
-        onCopySharePng={(scale) => {
-          setExportBusy(true);
-          void copyCardPNGToClipboard(project, scale, 'share')
-            .then((res) => {
-              showToast(
-                res === 'copied'
-                  ? t.toasts.copiedPng
-                  : t.toasts.exported(`${scale}× ${t.exportModal.shareTitle}`)
-              );
-            })
-            .catch(() => {
-              showToast(t.toasts.exportFailed);
-            })
-            .finally(() => {
-              setExportBusy(false);
-            });
-        }}
-        onExportTransparent={(scale) =>
-          handleExportAction(
-            () => exportTransparentPNG(project, scale),
-            `${scale}× ${t.exportModal.transparentTitle}`
-          )
-        }
-        onExportPrintDieCut={(scale) =>
-          handleExportAction(
-            () => exportPrintDieCutPNG(project, scale),
-            `${scale}× ${t.exportModal.printTitle}`
-          )
-        }
-        onExportGalleryScene={(scale) =>
-          handleExportAction(
-            () => exportGalleryScenePNG(project, scale),
-            `${scale}× ${t.exportModal.sceneTitle}`
-          )
-        }
-        onExportLayersPng={() => {
-          setExportBusy(true);
-          void exportIndividualLayersPNG(project)
-            .then((count) => {
-              if (count > 0) showToast(t.toasts.layersExported(count));
-              else showToast(t.toasts.noLayersToExport);
-            })
-            .catch(() => {
-              showToast(t.toasts.exportFailed);
-            })
-            .finally(() => {
-              setExportBusy(false);
-            });
-        }}
-        onExportWallpaperEngine={(target) => {
-          setExportBusy(true);
-          setExportProgress({ label: t.exportModal.weTitle, pct: 5 });
-          void exportWallpaperEnginePackage(project, target, (pct) => {
-            setExportProgress({ label: t.exportModal.weTitle, pct });
-          })
-            .then(() => {
-              setExportOpen(false);
-              showToast(t.toasts.weExported);
-            })
-            .catch(() => {
-              showToast(t.toasts.exportFailed);
-            })
-            .finally(() => {
-              setExportBusy(false);
-              setExportProgress(null);
-            });
-        }}
-        onExportLoopingVideo={(target, durationSec) => {
-          setExportBusy(true);
-          setExportProgress({ label: t.exportModal.videoTitle, pct: 2 });
-          void exportLoopingVideoWallpaper(project, target, durationSec, (pct) => {
-            setExportProgress({ label: t.exportModal.videoTitle, pct });
-          })
-            .then(({ ext }) => {
-              setExportOpen(false);
-              showToast(t.toasts.videoExported(ext));
-            })
-            .catch(() => {
-              showToast(t.toasts.exportFailed);
-            })
-            .finally(() => {
-              setExportBusy(false);
-              setExportProgress(null);
-            });
-        }}
-        onExportLockDepthPng={(target) =>
-          handleExportAction(
-            () => exportFullBleedWallpaperPNG(project, target, true),
-            t.exportModal.lockDepthTitle
-          )
-        }
-        onSaveProjectJson={handleSaveProjectJson}
-        onTriggerImportProject={() => projectFileInputRef.current?.click()}
-      />
+        {exportOpen && (
+          <ExportModal
+            open={exportOpen}
+            busy={exportBusy}
+            t={t}
+            activeAspectRatio={project.craft.aspectRatio}
+            initialTab={exportInitialTab}
+            exportProgress={exportProgress}
+            onClose={() => setExportOpen(false)}
+            onCancelExport={() => exportAbortRef.current?.abort()}
+            onExportSharePng={(scale) =>
+              handleExportAction(
+                () => exportShareCardPNG(project, scale),
+                `${scale}× ${t.exportModal.shareTitle}`
+              )
+            }
+            onCopySharePng={(scale) => {
+              setExportBusy(true);
+              void copyCardPNGToClipboard(project, scale, 'share')
+                .then((res) => {
+                  showToast(
+                    res === 'copied'
+                      ? t.toasts.copiedPng
+                      : t.toasts.exported(`${scale}× ${t.exportModal.shareTitle}`)
+                  );
+                })
+                .catch(() => {
+                  showToast(t.toasts.exportFailed);
+                })
+                .finally(() => {
+                  setExportBusy(false);
+                });
+            }}
+            onExportTransparent={(scale) =>
+              handleExportAction(
+                () => exportTransparentPNG(project, scale),
+                `${scale}× ${t.exportModal.transparentTitle}`
+              )
+            }
+            onExportPrintDieCut={(scale) =>
+              handleExportAction(
+                () => exportPrintDieCutPNG(project, scale),
+                `${scale}× ${t.exportModal.printTitle}`
+              )
+            }
+            onExportDieCutSvg={() =>
+              handleExportAction(
+                async () => exportDieCutVectorSVG(project),
+                t.exportModal.vectorSvgBtn
+              )
+            }
+            onExportGalleryScene={(scale) =>
+              handleExportAction(
+                () => exportGalleryScenePNG(project, scale),
+                `${scale}× ${t.exportModal.sceneTitle}`
+              )
+            }
+            onExportLayersPng={() => {
+              setExportBusy(true);
+              void exportIndividualLayersPNG(project)
+                .then((count) => {
+                  if (count > 0) showToast(t.toasts.layersExported(count));
+                  else showToast(t.toasts.noLayersToExport);
+                })
+                .catch(() => {
+                  showToast(t.toasts.exportFailed);
+                })
+                .finally(() => {
+                  setExportBusy(false);
+                });
+            }}
+            onExportWallpaperEngine={(target) => {
+              setExportBusy(true);
+              setExportProgress({ label: t.exportModal.weTitle, pct: 5 });
+              void import('./utils/wallpaperExporter')
+                .then(({ exportWallpaperEnginePackage }) =>
+                  exportWallpaperEnginePackage(project, target, (pct) => {
+                    setExportProgress({ label: t.exportModal.weTitle, pct });
+                  })
+                )
+                .then(() => {
+                  setExportOpen(false);
+                  showToast(t.toasts.weExported);
+                })
+                .catch(() => {
+                  showToast(t.toasts.exportFailed);
+                })
+                .finally(() => {
+                  setExportBusy(false);
+                  setExportProgress(null);
+                });
+            }}
+            onExportLoopingVideo={(target, durationSec) => {
+              const controller = new AbortController();
+              exportAbortRef.current = controller;
+              setExportBusy(true);
+              setExportProgress({ label: t.exportModal.videoTitle, pct: 2 });
+              void import('./utils/wallpaperExporter')
+                .then(({ exportLoopingVideoWallpaper }) =>
+                  exportLoopingVideoWallpaper(
+                    project,
+                    target,
+                    durationSec,
+                    (pct) => {
+                      setExportProgress({ label: t.exportModal.videoTitle, pct });
+                    },
+                    controller.signal
+                  )
+                )
+                .then(({ ext }) => {
+                  setExportOpen(false);
+                  showToast(t.toasts.videoExported(ext));
+                })
+                .catch((err) => {
+                  if (err instanceof DOMException && err.name === 'AbortError') {
+                    showToast(t.toasts.videoCancelled);
+                  } else {
+                    showToast(t.toasts.exportFailed);
+                  }
+                })
+                .finally(() => {
+                  exportAbortRef.current = null;
+                  setExportBusy(false);
+                  setExportProgress(null);
+                });
+            }}
+            onExportLockDepthPng={(target) =>
+              handleExportAction(
+                async () => {
+                  const { exportFullBleedWallpaperPNG } = await import('./utils/wallpaperExporter');
+                  return exportFullBleedWallpaperPNG(project, target, true);
+                },
+                t.exportModal.lockDepthTitle
+              )
+            }
+            onSaveProjectJson={handleSaveProjectJson}
+            onTriggerImportProject={() => projectFileInputRef.current?.click()}
+          />
+        )}
+      </Suspense>
 
       <input
         ref={singleFileInputRef}

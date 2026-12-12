@@ -90,16 +90,29 @@ test('buildWallpaperEngineProjectJson produces valid web project metadata with i
   assert.ok('parallaxdepth' in pj.general.properties);
 });
 
-test('buildWallpaperEngineHtml embeds layer paths, gyroscope listener, and wallpaperPropertyListener', () => {
+test('buildWallpaperEngineHtml places behind overlay strictly between L1 and L2/L3 and incorporates zOffset parallax', () => {
   const proj = createBlankCardProject('zh');
-  const html = buildWallpaperEngineHtml(proj, {
-    l1: 'assets/l1.png',
-    l3: 'assets/l3.png',
-  });
+  proj.layers.l3.zOffset = 10;
+  const html = buildWallpaperEngineHtml(
+    proj,
+    {
+      l1: 'assets/l1.png',
+      l2: 'assets/l2.png',
+      l3: 'assets/l3.png',
+    },
+    { behindSvg: '<svg viewBox="0 0 100 100"></svg>' }
+  );
   assert.match(html, /assets\/l1\.png/);
   assert.match(html, /assets\/l3\.png/);
   assert.match(html, /wallpaperPropertyListener/);
   assert.match(html, /deviceorientation/);
+
+  const l1Pos = html.indexOf('id="layer-l1"');
+  const behindPos = html.indexOf('id="overlay-behind"');
+  const l2Pos = html.indexOf('id="layer-l2"');
+  const l3Pos = html.indexOf('id="layer-l3"');
+  assert.ok(l1Pos > 0 && behindPos > l1Pos && l2Pos > behindPos && l3Pos > l2Pos);
+  assert.match(html, /"l3":0\.48/);
 
   const readme = buildWallpaperReadme('GPT', { width: 1220, height: 2712 });
   assert.match(readme, /0\.20/);

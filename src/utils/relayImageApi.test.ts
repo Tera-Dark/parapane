@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aspectRatioToApiString,
   buildBanana3LayerPrompts,
   createDefaultRelayProfile,
   exportBanana3PromptsMarkdown,
@@ -8,6 +9,7 @@ import {
   isSafeGeneratedImageSource,
   parseRelayProfileJson,
   parseSplitPlanJson,
+  resolveEffectivePlannerProfile,
   serializeRelayTemplateJson,
   serializeSplitPlanJson,
   validateRelayBaseUrl,
@@ -214,4 +216,35 @@ test('sanitizeCustomSvg strips scripts, foreignObject, and event handlers while 
   assert.doesNotMatch(clean, /javascript:/i);
   assert.match(clean, /<rect /);
   assert.equal(sanitizeCustomSvg('<div>not an svg</div>'), null);
+});
+
+test('aspectRatioToApiString maps all wallpaper & custom aspect ratios accurately', () => {
+  assert.equal(aspectRatioToApiString('1:1'), '1:1');
+  assert.equal(aspectRatioToApiString('64:100'), '2:3');
+  assert.equal(aspectRatioToApiString('9:20'), '9:16');
+  assert.equal(aspectRatioToApiString('9:19.5'), '9:16');
+  assert.equal(aspectRatioToApiString('16:9'), '16:9');
+  assert.equal(aspectRatioToApiString('16:10'), '16:9');
+  assert.equal(aspectRatioToApiString('21:9'), '21:9');
+  assert.equal(aspectRatioToApiString('custom', 57, 102), '9:16');
+  assert.equal(aspectRatioToApiString('custom', 140, 80), '16:9');
+});
+
+test('resolveEffectivePlannerProfile switches cleanly to separate planner endpoint without overwriting image profile', () => {
+  const base = createDefaultRelayProfile();
+  base.protocol = 'gemini-native';
+  base.baseUrl = 'https://image-relay.example.com';
+  base.model = 'gemini-3-pro-image-preview';
+  base.apiKey = 'img-secret';
+  base.plannerProtocol = 'openai-chat';
+  base.plannerBaseUrl = 'https://api.deepseek.com';
+  base.plannerModel = 'deepseek-chat';
+  base.plannerApiKey = 'ds-secret';
+
+  const planner = resolveEffectivePlannerProfile(base);
+  assert.equal(planner.protocol, 'openai-chat');
+  assert.equal(planner.baseUrl, 'https://api.deepseek.com');
+  assert.equal(planner.model, 'deepseek-chat');
+  assert.equal(planner.apiKey, 'ds-secret');
+  assert.equal(base.model, 'gemini-3-pro-image-preview');
 });

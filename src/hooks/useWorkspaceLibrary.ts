@@ -270,6 +270,7 @@ export function useWorkspaceLibrary({
                 mode: l.alphaMode,
                 tolerance: l.tolerance,
                 feather: l.feather,
+                edgeChoke: l.edgeChoke ?? 0,
               });
             } catch {
               l.processedUrl = l.sourceUrl;

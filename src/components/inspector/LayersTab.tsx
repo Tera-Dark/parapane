@@ -1,10 +1,13 @@
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   ChevronDown,
   ChevronUp,
   FolderUp,
   Eye,
   EyeOff,
+  Link2,
   RotateCcw,
   Trash2,
   Upload,
@@ -33,16 +36,19 @@ interface LayersTabProps {
   exploded: boolean;
   focusedLayer: ExplodedLayerId | null;
   onSelectSamplePack: (packId: string) => void;
+  onCopyShareLink: () => void;
   onSelectFocusedLayer: (layer: ExplodedLayerId | null) => void;
   onTriggerBatchUpload: () => void;
   onTriggerLayerUpload: (key: LayerKey) => void;
   onUpdateLayer: (key: LayerKey, patch: Partial<LayerConfig>, reprocessAlpha?: boolean) => void;
+  onSwapLayers: (a: LayerKey, b: LayerKey) => void;
   onClearLayer: (key: LayerKey) => void;
   onResetLayer: (key: LayerKey) => void;
   onSaveLayerToVault: (key: LayerKey) => void;
 }
 
 const LAYER_ORDER: LayerKey[] = ['l3', 'l4', 'l2', 'l1'];
+const DEPTH_ORDER: LayerKey[] = ['l4', 'l3', 'l2', 'l1'];
 
 export function LayersTab({
   t,
@@ -52,10 +58,12 @@ export function LayersTab({
   exploded,
   focusedLayer,
   onSelectSamplePack,
+  onCopyShareLink,
   onSelectFocusedLayer,
   onTriggerBatchUpload,
   onTriggerLayerUpload,
   onUpdateLayer,
+  onSwapLayers,
   onClearLayer,
   onResetLayer,
   onSaveLayerToVault,
@@ -126,13 +134,25 @@ export function LayersTab({
 
       {/* Public Real-Photo 2.5D Showcase Packs */}
       <section className="space-y-2.5 pt-3 border-t border-slate-900/8 dark:border-white/10">
-        <div>
-          <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-            {t.layers.photo25dTitle}
-          </h3>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-            {t.layers.photo25dHint}
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {t.layers.photo25dTitle}
+            </h3>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+              {t.layers.photo25dHint}
+            </p>
+          </div>
+          {samplePackId && (
+            <button
+              type="button"
+              onClick={onCopyShareLink}
+              className="shrink-0 h-7 px-2.5 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <Link2 className="w-3 h-3" aria-hidden="true" />
+              <span>{t.actions.copyShareLink}</span>
+            </button>
+          )}
         </div>
         {renderPackGrid(PUBLIC_PHOTO_25D_PACKS)}
       </section>
@@ -204,7 +224,41 @@ export function LayersTab({
                     >
                       {displayName}
                     </button>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {(() => {
+                        const depthIdx = DEPTH_ORDER.indexOf(key);
+                        const forwardTarget = depthIdx > 0 ? DEPTH_ORDER[depthIdx - 1] : null;
+                        const backwardTarget =
+                          depthIdx >= 0 && depthIdx < DEPTH_ORDER.length - 1
+                            ? DEPTH_ORDER[depthIdx + 1]
+                            : null;
+                        return (
+                          <>
+                            {forwardTarget && (
+                              <button
+                                type="button"
+                                onClick={() => onSwapLayers(key, forwardTarget)}
+                                aria-label={t.layers.moveUp}
+                                title={t.layers.moveUp}
+                                className="w-6 h-7 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" aria-hidden="true" />
+                              </button>
+                            )}
+                            {backwardTarget && (
+                              <button
+                                type="button"
+                                onClick={() => onSwapLayers(key, backwardTarget)}
+                                aria-label={t.layers.moveDown}
+                                title={t.layers.moveDown}
+                                className="w-6 h-7 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/10 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" aria-hidden="true" />
+                              </button>
+                            )}
+                          </>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() => onUpdateLayer(key, { visible: !layer.visible })}
@@ -309,38 +363,69 @@ export function LayersTab({
                   </div>
 
                   {layer.alphaMode !== 'none' && (
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <div className="flex justify-between text-[10.5px] text-slate-500 dark:text-slate-400 mb-1">
-                          <span>{t.layers.tolerance}</span>
-                          <span className="font-mono-code">{layer.tolerance}</span>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3">
+                        <div className="flex-1">
+                          <div className="flex justify-between text-[10.5px] text-slate-500 dark:text-slate-400 mb-1">
+                            <span>{t.layers.tolerance}</span>
+                            <span className="font-mono-code">{layer.tolerance}</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={6}
+                            max={64}
+                            step={1}
+                            value={layer.tolerance}
+                            aria-label={`${meta.name} ${t.layers.tolerance}`}
+                            onChange={(e) =>
+                              onUpdateLayer(key, { tolerance: Number(e.target.value) }, true)
+                            }
+                            className="studio-slider"
+                          />
                         </div>
-                        <input
-                          type="range"
-                          min={6}
-                          max={64}
-                          step={1}
-                          value={layer.tolerance}
-                          aria-label={`${meta.name} ${t.layers.tolerance}`}
-                          onChange={(e) =>
-                            onUpdateLayer(key, { tolerance: Number(e.target.value) }, true)
-                          }
-                          className="studio-slider"
-                        />
+                        {layer.alphaMode === 'flood-fill' && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateLayer(key, { feather: !layer.feather }, true)}
+                            aria-pressed={layer.feather}
+                            className={`mt-3 px-3 h-7 rounded-full text-[10.5px] font-medium whitespace-nowrap cursor-pointer ${
+                              layer.feather
+                                ? 'apple-glass-prominent'
+                                : 'apple-glass-pill text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            {t.layers.feather}
+                          </button>
+                        )}
                       </div>
                       {layer.alphaMode === 'flood-fill' && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateLayer(key, { feather: !layer.feather }, true)}
-                          aria-pressed={layer.feather}
-                          className={`mt-3 px-3 h-7 rounded-full text-[10.5px] font-medium whitespace-nowrap cursor-pointer ${
-                            layer.feather
-                              ? 'apple-glass-prominent'
-                              : 'apple-glass-pill text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {t.layers.feather}
-                        </button>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                            {t.layers.edgeChoke}
+                          </span>
+                          <div className="flex items-center gap-1 p-0.5 rounded-full apple-segmented">
+                            {([0, 1, 2] as const).map((px) => {
+                              const active = (layer.edgeChoke ?? 0) === px;
+                              return (
+                                <button
+                                  key={px}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    onUpdateLayer(key, { edgeChoke: px }, true)
+                                  }
+                                  className={`px-2 py-0.5 rounded-full font-mono-code text-[10px] font-medium cursor-pointer ${
+                                    active
+                                      ? 'apple-segmented-active'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {px}px
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

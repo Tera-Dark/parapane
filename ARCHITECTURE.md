@@ -10,17 +10,17 @@
 src/
 ├── types/card.ts               # Open schemas: CardProjectState, SavedCardRecord, VaultAssetRecord, RelayApiProfile, ParaPaneSplitPlan
 ├── utils/
-│   ├── resourceStore.ts        # Local-first IndexedDB multi-card & reusable asset vault CRUD + workspace backups
+│   ├── resourceStore.ts        # Local-first IndexedDB multi-card, asset vault & auto-draft CRUD + workspace backups
 │   ├── parallaxMath.ts         # Pure 60fps sleek 3mm Z-stack + Atropos XY counter-parallax + living motion
-│   ├── relayImageApi.ts        # Zero-lock-in API adapter (openai-chat, gemini-native, openai-images, custom-json)
+│   ├── relayImageApi.ts        # Zero-lock-in dual-model API adapter + testRelayConnection + non-secret storage
 │   │                           # + autonomous AI layer planner (planLayersAutonomouslyViaRelay)
-│   ├── alphaMatting.ts         # Pure client-side edge flood-fill & luminance matting fallback
+│   ├── alphaMatting.ts         # Pure client-side edge flood-fill (with edgeChoke) & luminance matting
 │   ├── layerLayout.ts          # Shared WYSIWYG cover/contain aspect geometry between live stage & exporter
-│   ├── templates.ts            # 6 built-in UV acrylic templates (with unified L1 wordmark) + sanitizeCustomSvg()
-│   ├── samplePacks.ts          # 5 AI-girl 4-layer RGBA showcase packs + Sakura Glass procedural effect pack
-│   ├── projectSerializer.ts    # Portable parapane.project.v1 JSON round-trip serializer (incl. craft.pureMode)
-│   ├── canvasExporter.ts       # High-DPI Share PNG (1×/2×/3×), Copy PNG, Individual Layer PNGs, 3mm Die-Cut & WebP Thumbnail
-│   ├── wallpaperExporter.ts    # Wallpaper Engine .zip (PC Web + Android Scene), seamless loop video & full-bleed Depth PNG
+│   ├── templates.ts            # 6 built-in UV acrylic templates (smart adaptive typography) + sanitizeCustomSvg()
+│   ├── samplePacks.ts          # 5 AI-girl 4-layer WebP packs + 4 curated Real-Photo 2.5D packs + Sakura Glass
+│   ├── projectSerializer.ts    # Portable parapane.project.v1 JSON round-trip serializer (incl. pureMode, edgeChoke)
+│   ├── canvasExporter.ts       # High-DPI Share PNG (1×/2×/3×), Copy PNG, Layer PNGs, 3mm Die-Cut PNG & Vector SVG
+│   ├── wallpaperExporter.ts    # Wallpaper Engine .zip (PC Web + Android Scene), abortable loop video & Depth PNG
 │   ├── zipBuilder.ts           # Zero-dependency standard PKZIP STORE builder with CRC-32
 │   └── agentBridge.ts          # Programmatic window.__PARAPANE__ runtime bridge for external AI agents
 └── components/

@@ -5,6 +5,8 @@ interface ParticleFxOverlayProps {
   fx: ParticleFxId;
   exploded: boolean;
   tiltRef: MutableRefObject<{ currentRotX: number; currentRotY: number }>;
+  widthRatio?: number;
+  heightRatio?: number;
 }
 
 interface Particle {
@@ -68,7 +70,13 @@ function buildParticles(fx: ParticleFxId, w: number, h: number): Particle[] {
  * renders floating fairy motes, twinkling stars, warm embers, or slanted rain
  * inside the 3D acrylic volume, shifting smoothly with live card tilt angle.
  */
-export function ParticleFxOverlay({ fx, exploded, tiltRef }: ParticleFxOverlayProps) {
+export function ParticleFxOverlay({
+  fx,
+  exploded,
+  tiltRef,
+  widthRatio = 64,
+  heightRatio = 100,
+}: ParticleFxOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -78,8 +86,9 @@ export function ParticleFxOverlay({ fx, exploded, tiltRef }: ParticleFxOverlayPr
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const W = 360;
-    const H = 560;
+    const aspect = Math.max(0.35, Math.min(2.6, widthRatio / Math.max(1, heightRatio)));
+    const H = aspect >= 1 ? Math.round(440 / Math.sqrt(aspect)) : 560;
+    const W = Math.max(180, Math.round(H * aspect));
     canvas.width = W;
     canvas.height = H;
 
@@ -151,7 +160,7 @@ export function ParticleFxOverlay({ fx, exploded, tiltRef }: ParticleFxOverlayPr
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [fx, exploded, tiltRef]);
+  }, [fx, exploded, tiltRef, widthRatio, heightRatio]);
 
   if (fx === 'none' || exploded) return null;
 

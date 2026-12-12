@@ -99,3 +99,24 @@ test('none mode returns unmodified copy of pixel buffer', () => {
   });
   assert.deepEqual(out, buf);
 });
+
+test('flood-fill edgeChoke erodes border halo pixels cleanly while keeping deep interior opaque', () => {
+  const w = 7;
+  const h = 7;
+  const buf = createSolidCanvas(w, h, [255, 255, 255, 255]);
+  for (let y = 1; y <= 5; y++) {
+    for (let x = 1; x <= 5; x++) {
+      setPixel(buf, w, x, y, [30, 80, 160, 255]);
+    }
+  }
+  const out = applyAlphaMattingToPixels(buf, w, h, {
+    mode: 'flood-fill',
+    tolerance: 25,
+    feather: false,
+    edgeChoke: 1,
+  });
+  // 1px outer ring of foreground at (1,1) is choked to transparent
+  assert.equal(out[(1 * w + 1) * 4 + 3], 0);
+  // Inner foreground core at (3,3) remains fully opaque
+  assert.equal(out[(3 * w + 3) * 4 + 3], 255);
+});

@@ -1,7 +1,7 @@
 import { ImagePlus, Maximize2, Minimize2, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
-import type { CardProjectState, ExplodedLayerId, SceneId } from '../types/card';
+import type { CardProjectState, ExplodedLayerId, Locale, SceneId } from '../types/card';
 import { resolveAspectSpec, SCENE_META } from '../types/card';
 import {
   computeCastShadowOffset,
@@ -23,6 +23,7 @@ import { ParticleFxOverlay } from './ParticleFxOverlay';
 
 interface AcrylicCardStageProps {
   t: Translations;
+  locale: Locale;
   state: CardProjectState;
   exploded: boolean;
   showSafeZone?: boolean;
@@ -45,6 +46,7 @@ const EDGE_SLICE_FACTORS = [0.14, 0.3, 0.46, 0.62, 0.78, 0.92];
 
 export function AcrylicCardStage({
   t,
+  locale,
   state,
   exploded,
   showSafeZone = false,
@@ -755,7 +757,13 @@ export function AcrylicCardStage({
               <div className="card-layer-content">
                 {!pureMode && (
                   <>
-                    <ParticleFxOverlay fx={state.craft.fx} exploded={exploded} tiltRef={physicsRef} />
+                    <ParticleFxOverlay
+                      fx={state.craft.fx}
+                      exploded={exploded}
+                      tiltRef={physicsRef}
+                      widthRatio={spec.widthRatio}
+                      heightRatio={spec.heightRatio}
+                    />
                     <div className="absolute inset-0" dangerouslySetInnerHTML={{ __html: frontSvg }} />
                     <div ref={opticalRef} className={`optical-layer coat-${state.coating}`} />
                     <div ref={frontGlassRef} className="acrylic-front-glass" />
@@ -778,10 +786,18 @@ export function AcrylicCardStage({
                         {/* Lock-Screen Clock Safe Zone */}
                         <div className="absolute top-[9.5%] left-[12%] right-[12%] py-2 rounded-2xl border border-dashed border-white/55 bg-slate-950/18 backdrop-blur-[2px] flex flex-col items-center text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]">
                           <span className="text-[8.5px] font-medium opacity-90 tracking-wide">
-                            12月11日 星期五
+                            {new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              weekday: 'long',
+                            }).format(new Date())}
                           </span>
                           <span className="font-mono-code text-[30px] leading-none font-bold tracking-tight mt-0.5">
-                            09:41
+                            {new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: false,
+                            }).format(new Date())}
                           </span>
                         </div>
                         {/* Bottom Quick Actions & Home Bar */}

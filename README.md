@@ -82,7 +82,7 @@ ParaPane compiles to a 100% static SPA with zero backend server required. An aut
 # Typecheck
 npm run lint
 
-# Run unit tests (48 tests via tsx / node:test)
+# Run unit tests (57 tests via tsx / node:test)
 npm test
 
 # Standard root production build
@@ -113,11 +113,11 @@ window.__PARAPANE__.setLayerImage('l4', foregroundAccentsUrl);
 window.__PARAPANE__.setCustomSvg(customBehindSvg, customFrontSvg);
 
 // Customize copy, pure 3D mode & physical card dimensions
-window.__PARAPANE__.setCopy({ title: 'SPECIMEN 01', color: '#1B2A4A' });
+window.__PARAPANE__.setCopy({ title: 'SPECIMEN 01', accentColor: '#1B2A4A' });
 window.__PARAPANE__.setCraft({ aspectRatio: 'custom', customWidthMm: 70, customHeightMm: 105, pureMode: true });
 ```
 
-See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for full optical math, Z-plane specifications, and custom JSON relay protocol details.
+URL deep-linking also works out of the box (e.g., `?pack=snow-fireworks-25d&pure=1`). See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for full optical math, Z-plane specifications, and custom JSON relay protocol details.
 
 ---
 
@@ -164,18 +164,18 @@ src/
 ├── i18n/translations.ts              # Simplified Chinese & English dictionary
 ├── types/card.ts                     # Core schemas (project.v1, workspace.v1, relay.v1, split-plan.v1)
 └── utils/
-    ├── resourceStore.ts              # IndexedDB multi-card & asset vault CRUD + workspace backup
+    ├── resourceStore.ts              # IndexedDB multi-card, asset vault & full auto-draft persistence
     ├── agentBridge.ts                # window.__PARAPANE__ external agent runtime bridge
-    ├── relayImageApi.ts              # Unlocked relay client + autonomous AI layer planner
-    ├── alphaMatting.ts               # Pure pixel-buffer flood-fill & luminance matting
+    ├── relayImageApi.ts              # Unlocked dual-model relay client + autonomous AI layer planner
+    ├── alphaMatting.ts               # Pure pixel-buffer flood-fill (with edgeChoke) & luminance matting
     ├── layerLayout.ts                # Shared WYSIWYG framing spec for stage & exporter
     ├── cardProjectReducer.ts         # Atomic Undo/Redo reducer
     ├── parallaxMath.ts               # Pure sleek 3mm Z-stack, XY counter-parallax & damping math
     ├── projectSerializer.ts          # .parapane.json validation, Pure Mode & draft persistence
-    ├── templates.ts                  # 6 SVG templates with unified rear model wordmark & SVG sanitizer
-    ├── samplePacks.ts                # 5 AI-girl 4-layer packs + Sakura Glass procedural pack
-    ├── canvasExporter.ts             # Share PNG, Copy PNG, Layer PNGs, WebP thumbnail & Die-Cut compositor
-    ├── wallpaperExporter.ts          # Wallpaper Engine .zip, seamless 4D loop video (.mp4/.webm) & full-bleed PNG
+    ├── templates.ts                  # 6 SVG templates (smart narrow typography) & SVG sanitizer
+    ├── samplePacks.ts                # 5 AI-girl 4-layer WebP packs + 4 Real-Photo 2.5D packs + Sakura Glass
+    ├── canvasExporter.ts             # Share PNG, Copy PNG, Layer PNGs, Vector Die-Cut SVG & Die-Cut PNG
+    ├── wallpaperExporter.ts          # Wallpaper Engine .zip, abortable 4D loop video (.mp4/.webm) & Depth PNG
     └── zipBuilder.ts                 # Zero-dependency PKZIP archive builder with CRC-32 & UTF-8 support
 ```
 

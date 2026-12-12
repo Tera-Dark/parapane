@@ -4,6 +4,7 @@ export interface MattingOptions {
   mode: AlphaMode;
   tolerance: number;
   feather: boolean;
+  edgeChoke?: number;
 }
 
 /**
@@ -131,6 +132,33 @@ export function applyAlphaMattingToPixels(
           queue[tail++] = n;
         }
       }
+    }
+
+    // Optional inward edge choke (0..2px) to strip stubborn background halos
+    const chokePasses = Math.max(0, Math.min(2, Math.round(options.edgeChoke ?? 0)));
+    if (chokePasses > 0 && width > 2 && height > 2) {
+      let currentMask = mask;
+      for (let pass = 0; pass < chokePasses; pass++) {
+        const nextMask = new Uint8Array(currentMask);
+        for (let y = 1; y < height - 1; y++) {
+          for (let x = 1; x < width - 1; x++) {
+            const idx = y * width + x;
+            if (currentMask[idx] === 0) {
+              const touchesBg =
+                currentMask[idx - 1] ||
+                currentMask[idx + 1] ||
+                currentMask[idx - width] ||
+                currentMask[idx + width];
+              if (touchesBg) {
+                nextMask[idx] = 1;
+                data[idx * 4 + 3] = 0;
+              }
+            }
+          }
+        }
+        currentMask = nextMask;
+      }
+      mask.set(currentMask);
     }
 
     // 1.5px Anti-aliased edge feathering + gentle halo defringing

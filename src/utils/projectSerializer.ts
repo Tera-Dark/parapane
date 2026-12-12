@@ -41,6 +41,7 @@ export function createBlankCardProject(locale: Locale = 'zh'): CardProjectState 
     alphaMode: (id === 'l3' ? 'flood-fill' : 'luminance') as 'flood-fill' | 'luminance',
     tolerance: id === 'l3' ? 28 : 22,
     feather: true,
+    edgeChoke: 0,
     blend: 'normal' as const,
     zOffset: 0,
     sourceUrl: null,
@@ -110,6 +111,7 @@ export function serializeProject(state: CardProjectState, now = new Date()): Par
       alphaMode: l.alphaMode,
       tolerance: l.tolerance,
       feather: l.feather,
+      ...(typeof l.edgeChoke === 'number' && l.edgeChoke > 0 ? { edgeChoke: l.edgeChoke } : {}),
       blend: l.blend,
       zOffset: l.zOffset,
       sourceUrl: l.sourceUrl,
@@ -201,6 +203,7 @@ export function deserializeProject(rawJson: string): ParseResult | ParseError {
           : 'luminance',
       tolerance: clampNum(src?.tolerance, 5, 70, key === 'l3' ? 28 : 22),
       feather: typeof src?.feather === 'boolean' ? src.feather : true,
+      edgeChoke: clampNum(src?.edgeChoke, 0, 2, 0),
       blend:
         src?.blend === 'normal' || src?.blend === 'multiply' || src?.blend === 'screen' || src?.blend === 'overlay'
           ? src.blend

@@ -7,7 +7,9 @@ import {
   filterSavedCards,
   filterVaultAssets,
   formatBytes,
+  loadAutoDraftRecord,
   parseWorkspaceBackup,
+  saveAutoDraftRecord,
   serializeWorkspaceBackup,
   WORKSPACE_BACKUP_SCHEMA,
 } from './resourceStore';
@@ -140,4 +142,16 @@ test('formatBytes and estimateDataUrlBytes format asset storage sizes accurately
   assert.equal(formatBytes(2048), '2.0 KB');
   assert.equal(formatBytes(1024 * 1024 * 1.5), '1.50 MB');
   assert.ok(estimateDataUrlBytes('data:image/png;base64,AAAAAAAA') === 6);
+});
+
+test('saveAutoDraftRecord and loadAutoDraftRecord round-trip full project state', async () => {
+  const blank = createBlankCardProject('en');
+  blank.copy.title = 'Draft Persist Test';
+  blank.layers.l3.sourceUrl = 'data:image/png;base64,TEST';
+  const file = serializeProject(blank);
+  await saveAutoDraftRecord(file);
+  const loaded = await loadAutoDraftRecord();
+  assert.ok(loaded);
+  assert.equal(loaded?.copy.title, 'Draft Persist Test');
+  assert.equal(loaded?.layers.l3.sourceUrl, 'data:image/png;base64,TEST');
 });

@@ -8,7 +8,7 @@ import {
   sanitizeCustomSvg,
 } from './templates';
 
-function svgToImage(svgStr: string): Promise<HTMLImageElement> {
+export function svgToImage(svgStr: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -389,6 +389,47 @@ export async function exportPrintDieCutPNG(
     canvas,
     `ParaPane-${sanitizeExportFileName(state.copy.title)}-diecut-${scaleMultiplier}x.png`
   );
+}
+
+/**
+ * Generates a millimeter-exact vector laser die-cut SVG (#EC008C) with optional punch hole
+ * and corner registration marks for UV acrylic print production.
+ */
+export function buildDieCutVectorSVG(state: CardProjectState): string {
+  const spec = resolveAspectSpec(state.craft);
+  const wMm =
+    state.craft.aspectRatio === 'custom'
+      ? state.craft.customWidthMm ?? 70
+      : Number(spec.widthRatio === 64 && spec.heightRatio === 100 ? 64 : ((spec.viewBoxW / 320) * 64).toFixed(1));
+  const hMm = Number(((wMm * spec.heightRatio) / spec.widthRatio).toFixed(1));
+  const bleedMm = 3;
+  const totalW = Number((wMm + bleedMm * 2).toFixed(2));
+  const totalH = Number((hMm + bleedMm * 2).toFixed(2));
+  const rx = Number(((state.craft.radius / Math.max(1, spec.viewBoxW)) * wMm).toFixed(2));
+  const holeR = Number(((7.5 / Math.max(1, spec.viewBoxW)) * wMm).toFixed(2));
+  const holeY = Number((bleedMm + (21 / Math.max(1, spec.viewBoxW)) * wMm).toFixed(2));
+
+  const holeCircle = state.craft.hole
+    ? `<circle cx="${(totalW / 2).toFixed(2)}" cy="${holeY}" r="${holeR}" fill="none" stroke="#EC008C" stroke-width="0.25" stroke-dasharray="1.2 0.8" />`
+    : '';
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}mm" height="${totalH}mm" viewBox="0 0 ${totalW} ${totalH}">
+  <title>${sanitizeExportFileName(state.copy.title)} Die-Cut (${spec.mmLabel})</title>
+  <rect x="0.15" y="0.15" width="${(totalW - 0.3).toFixed(2)}" height="${(totalH - 0.3).toFixed(2)}" fill="none" stroke="#94A3B8" stroke-width="0.15" stroke-dasharray="1.5 1.5" />
+  <rect x="${bleedMm}" y="${bleedMm}" width="${wMm}" height="${hMm}" rx="${rx}" fill="none" stroke="#EC008C" stroke-width="0.3" />
+  ${holeCircle}
+</svg>`;
+}
+
+export function exportDieCutVectorSVG(state: CardProjectState): void {
+  const svg = buildDieCutVectorSVG(state);
+  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = `ParaPane-${sanitizeExportFileName(state.copy.title)}-diecut.svg`;
+  link.href = url;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export async function exportGalleryScenePNG(

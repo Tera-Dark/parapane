@@ -4,16 +4,19 @@ import type { Translations } from '../../i18n/translations';
 import type { CardCopy, CardCraft, TemplateId } from '../../types/card';
 import { resolveAspectSpec } from '../../types/card';
 import { buildTemplateBehindSVG, buildTemplateFrontSVG } from '../../utils/templates';
+import { PureModeNotice } from './PureModeNotice';
 
 interface TemplatesTabProps {
   t: Translations;
   template: TemplateId;
   copy: CardCopy;
   craft: Pick<CardCraft, 'aspectRatio' | 'customWidthMm' | 'customHeightMm'>;
+  pureMode: boolean;
   customBehindSvg?: string | null;
   customFrontSvg?: string | null;
   onSelectTemplate: (tpl: TemplateId) => void;
   onUpdateCustomSvg: (behindSvg: string | null, frontSvg: string | null) => void;
+  onExitPureMode: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -33,10 +36,12 @@ export function TemplatesTab({
   template,
   copy,
   craft,
+  pureMode,
   customBehindSvg,
   customFrontSvg,
   onSelectTemplate,
   onUpdateCustomSvg,
+  onExitPureMode,
   onNotify,
 }: TemplatesTabProps) {
   const [svgEditorOpen, setSvgEditorOpen] = useState(false);
@@ -66,6 +71,7 @@ export function TemplatesTab({
 
   return (
     <div className="space-y-4">
+      <PureModeNotice t={t} pureMode={pureMode} onExitPureMode={onExitPureMode} />
       <div className="grid grid-cols-2 gap-2.5">
         {TEMPLATE_LIST.map((tpl, idx) => {
           const active = template === tpl && !hasCustomSvg;

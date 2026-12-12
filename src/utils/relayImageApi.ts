@@ -13,6 +13,7 @@ import { applyAlphaMattingToPixels, loadImageElement } from './alphaMatting';
 
 export const RELAY_CONFIG_SCHEMA = 'parapane.relay.v1' as const;
 export const SPLIT_PLAN_SCHEMA = 'parapane.split-plan.v1' as const;
+export const RELAY_NONSECRET_STORAGE_KEY = 'parapane:relay-nonsecret:v1';
 
 export const VALID_PROTOCOLS: RelayProtocol[] = [
   'openai-chat',
@@ -56,6 +57,77 @@ export function createDefaultRelayProfile(): RelayApiProfile {
     apiKey: '',
     authHeader: '',
     customHeaders: {},
+    plannerProtocol: 'openai-chat',
+    plannerBaseUrl: '',
+    plannerModel: '',
+    plannerApiKey: '',
+  };
+}
+
+/**
+ * Persists strictly non-secret relay endpoint & model metadata (never API keys/tokens).
+ */
+export function saveNonSecretRelayProfile(profile: RelayApiProfile): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const safe = {
+      name: profile.name,
+      protocol: profile.protocol,
+      baseUrl: profile.baseUrl,
+      model: profile.model,
+      authHeader: profile.authHeader ?? '',
+      plannerProtocol: profile.plannerProtocol ?? 'openai-chat',
+      plannerBaseUrl: profile.plannerBaseUrl ?? '',
+      plannerModel: profile.plannerModel ?? '',
+    };
+    window.localStorage.setItem(RELAY_NONSECRET_STORAGE_KEY, JSON.stringify(safe));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadNonSecretRelayProfile(): RelayApiProfile {
+  const base = createDefaultRelayProfile();
+  if (typeof window === 'undefined') return base;
+  try {
+    const raw = window.localStorage.getItem(RELAY_NONSECRET_STORAGE_KEY);
+    if (!raw) return base;
+    const obj = JSON.parse(raw) as Partial<RelayApiProfile>;
+    return {
+      ...base,
+      ...(typeof obj.name === 'string' ? { name: obj.name } : {}),
+      ...(VALID_PROTOCOLS.includes(obj.protocol as RelayProtocol)
+        ? { protocol: obj.protocol as RelayProtocol }
+        : {}),
+      ...(typeof obj.baseUrl === 'string' ? { baseUrl: obj.baseUrl } : {}),
+      ...(typeof obj.model === 'string' ? { model: obj.model } : {}),
+      ...(typeof obj.authHeader === 'string' ? { authHeader: obj.authHeader } : {}),
+      ...(obj.plannerProtocol === 'openai-chat' ||
+      obj.plannerProtocol === 'gemini-native' ||
+      obj.plannerProtocol === 'custom-json'
+        ? { plannerProtocol: obj.plannerProtocol }
+        : {}),
+      ...(typeof obj.plannerBaseUrl === 'string' ? { plannerBaseUrl: obj.plannerBaseUrl } : {}),
+      ...(typeof obj.plannerModel === 'string' ? { plannerModel: obj.plannerModel } : {}),
+      apiKey: '',
+      plannerApiKey: '',
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function resolveEffectivePlannerProfile(profile: RelayApiProfile): RelayApiProfile {
+  const hasSeparatePlanner = Boolean(profile.plannerBaseUrl?.trim());
+  if (!hasSeparatePlanner && !profile.plannerModel?.trim() && !profile.plannerApiKey?.trim()) {
+    return profile;
+  }
+  return {
+    ...profile,
+    protocol: (profile.plannerProtocol ?? (profile.protocol === 'openai-images' ? 'openai-chat' : profile.protocol)),
+    baseUrl: profile.plannerBaseUrl?.trim() || profile.baseUrl,
+    model: profile.plannerModel?.trim() || profile.model,
+    apiKey: profile.plannerApiKey?.trim() || profile.apiKey,
   };
 }
 
@@ -154,6 +226,15 @@ export function parseRelayProfileJson(rawJson: string): RelayParseResult | Relay
   const customHeaders = sanitizeCustomHeaders(obj.customHeaders ?? obj.headers);
   const name = String(obj.name ?? 'Imported Custom API').trim().slice(0, 60) || 'Imported Custom API';
 
+  const plannerBaseUrl = String(obj.plannerBaseUrl ?? obj.planner_base_url ?? '').trim();
+  const plannerModel = String(obj.plannerModel ?? obj.planner_model ?? '').trim().slice(0, 140);
+  const plannerApiKey = String(obj.plannerApiKey ?? obj.planner_api_key ?? '').trim();
+  const rawPlannerProto = String(obj.plannerProtocol ?? obj.planner_protocol ?? '').trim().toLowerCase();
+  const plannerProtocol: Exclude<RelayProtocol, 'openai-images'> | undefined =
+    rawPlannerProto === 'gemini-native' || rawPlannerProto === 'custom-json' || rawPlannerProto === 'openai-chat'
+      ? rawPlannerProto
+      : undefined;
+
   return {
     ok: true,
     profile: {
@@ -164,6 +245,10 @@ export function parseRelayProfileJson(rawJson: string): RelayParseResult | Relay
       apiKey,
       authHeader,
       customHeaders,
+      ...(plannerProtocol ? { plannerProtocol } : {}),
+      ...(plannerBaseUrl ? { plannerBaseUrl } : {}),
+      ...(plannerModel ? { plannerModel } : {}),
+      ...(plannerApiKey ? { plannerApiKey } : {}),
     },
   };
 }
@@ -190,10 +275,26 @@ export function serializeRelayTemplateJson(protocol: RelayProtocol = 'openai-cha
   return JSON.stringify(sample, null, 2);
 }
 
-export function aspectRatioToApiString(ratio: AspectRatioId): string {
+export function aspectRatioToApiString(
+  ratio: AspectRatioId,
+  customWidthMm?: number,
+  customHeightMm?: number
+): string {
   if (ratio === '1:1') return '1:1';
+  if (ratio === '2:3' || ratio === '64:100') return '2:3';
   if (ratio === '3:4') return '3:4';
-  if (ratio === '2:3') return '2:3';
+  if (ratio === '9:20' || ratio === '9:19.5' || ratio === '9:16') return '9:16';
+  if (ratio === '16:9' || ratio === '16:10') return '16:9';
+  if (ratio === '21:9') return '21:9';
+  if (ratio === 'custom' && customWidthMm && customHeightMm && customHeightMm > 0) {
+    const r = customWidthMm / customHeightMm;
+    if (r >= 2.0) return '21:9';
+    if (r >= 1.45) return '16:9';
+    if (r >= 0.9) return '1:1';
+    if (r >= 0.7) return '3:4';
+    if (r >= 0.6) return '2:3';
+    return '9:16';
+  }
   return '3:4';
 }
 
@@ -205,11 +306,13 @@ export function aspectRatioToApiString(ratio: AspectRatioId): string {
 export function buildBanana3LayerPrompts(
   preset: SplitPresetId,
   aspectRatio: AspectRatioId,
-  creativeDirection = ''
+  creativeDirection = '',
+  customWidthMm?: number,
+  customHeightMm?: number
 ): SplitLayerPlanItem[] {
   const direction = creativeDirection.trim();
   const directionClause = direction ? ` Creative direction: ${direction}.` : '';
-  const apiRatio = aspectRatioToApiString(aspectRatio);
+  const apiRatio = aspectRatioToApiString(aspectRatio, customWidthMm, customHeightMm);
 
   const rgbaRule =
     'Output a clean PNG with genuine transparent alpha background (no solid fill, no white/black box, no checkerboard).';
@@ -413,11 +516,13 @@ export function serializeSplitPlanJson(
 export function exportBanana3PromptsMarkdown(
   presetOrSpecs: SplitPresetId | SplitLayerPlanItem[],
   aspectRatio: AspectRatioId,
-  creativeDirection = ''
+  creativeDirection = '',
+  customWidthMm?: number,
+  customHeightMm?: number
 ): string {
   const specs = Array.isArray(presetOrSpecs)
     ? presetOrSpecs
-    : buildBanana3LayerPrompts(presetOrSpecs, aspectRatio, creativeDirection);
+    : buildBanana3LayerPrompts(presetOrSpecs, aspectRatio, creativeDirection, customWidthMm, customHeightMm);
 
   const tableRows = specs
     .map(
@@ -437,7 +542,7 @@ export function exportBanana3PromptsMarkdown(
 
   return `# ParaPane — Open AI Depth Decomposition Prompts
 
-> Aspect Ratio: \`${aspectRatioToApiString(aspectRatio)}\` · Schema: \`${SPLIT_PLAN_SCHEMA}\`
+> Aspect Ratio: \`${aspectRatioToApiString(aspectRatio, customWidthMm, customHeightMm)}\` · Schema: \`${SPLIT_PLAN_SCHEMA}\`
 
 ## Depth Layer Blueprint
 
@@ -727,30 +832,79 @@ export class RelayRateLimitError extends Error {
  * the artwork and freely invent a bespoke 4-layer internal decomposition plan (roles,
  * Z-offsets, artwork-specific image-editing prompts, and optional card metadata).
  */
+export async function testRelayConnection(
+  profile: RelayApiProfile,
+  signal?: AbortSignal
+): Promise<{ ok: true; detail: string } | { ok: false; error: string }> {
+  const urlCheck = validateRelayBaseUrl(profile.baseUrl);
+  if (!urlCheck.ok) return { ok: false, error: urlCheck.error };
+  const baseUrl = urlCheck.normalized;
+
+  try {
+    let endpoint = baseUrl;
+    let method: 'GET' | 'POST' = 'GET';
+    let body: string | undefined;
+
+    if (profile.protocol === 'gemini-native') {
+      endpoint = baseUrl.includes('/v1beta')
+        ? `${baseUrl}/models`
+        : `${baseUrl}/v1beta/models`;
+    } else if (profile.protocol === 'custom-json') {
+      method = 'POST';
+      body = JSON.stringify({ mode: 'ping', model: profile.model.trim() || undefined });
+    } else {
+      endpoint = baseUrl.endsWith('/v1') ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
+    }
+
+    const res = await fetch(endpoint, {
+      method,
+      headers: buildAuthHeaders(profile, Boolean(body)),
+      body,
+      signal,
+    });
+    if (res.ok) {
+      return { ok: true, detail: `HTTP ${res.status} OK` };
+    }
+    const text = (await res.text().catch(() => '')).slice(0, 140);
+    return { ok: false, error: `HTTP ${res.status}${text ? `: ${text}` : ''}` };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+/**
+ * Autonomous AI Creative Director: asks the user's unlocked multimodal model to inspect
+ * the artwork and freely invent a bespoke 4-layer internal decomposition plan (roles,
+ * Z-offsets, artwork-specific image-editing prompts, and optional card metadata).
+ */
 export async function planLayersAutonomouslyViaRelay(
   profile: RelayApiProfile,
   source: { dataUrl: string; base64: string; mimeType: string },
   aspectRatio: AspectRatioId,
   creativeDirection = '',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  customWidthMm?: number,
+  customHeightMm?: number
 ): Promise<ParaPaneSplitPlan> {
-  const urlCheck = validateRelayBaseUrl(profile.baseUrl);
+  const eff = resolveEffectivePlannerProfile(profile);
+  const urlCheck = validateRelayBaseUrl(eff.baseUrl);
   if (!urlCheck.ok) throw new Error(urlCheck.error);
   const baseUrl = urlCheck.normalized;
 
-  if (profile.protocol === 'openai-images') {
+  if (eff.protocol === 'openai-images') {
     throw new Error('Autonomous planning requires a multimodal text/JSON endpoint (openai-chat, gemini-native, or custom-json)');
   }
 
-  const model = profile.model.trim();
-  if (!model && profile.protocol !== 'custom-json') {
+  const model = eff.model.trim();
+  if (!model && eff.protocol !== 'custom-json') {
     throw new Error('Model ID is required');
   }
 
+  const resolvedRatioStr = aspectRatioToApiString(aspectRatio, customWidthMm, customHeightMm);
   const plannerPrompt = `You are an autonomous 3D parallax art director for ParaPane, a crystal-clear 3mm transparent acrylic card studio.
 Inspect the attached image and use your full creative initiative to design a bespoke 4-layer internal depth decomposition (l1 far background/atmosphere, l2 mid-rear split elements behind the subject, l3 primary focal subject, l4 dynamic near-foreground accents) that maximizes spatial depth-of-field while keeping the transparent card uncluttered and crystal clear.
 ${creativeDirection.trim() ? `User creative intent: ${creativeDirection.trim()}` : 'No rigid constraints—analyze what makes this specific artwork special and decide the most delightful elements to separate into each plane.'}
-Target card aspect ratio: ${aspectRatioToApiString(aspectRatio)}.
+Target card aspect ratio: ${resolvedRatioStr}.
 
 Return ONLY valid JSON matching this schema:
 {
@@ -776,10 +930,10 @@ Return ONLY valid JSON matching this schema:
   ]
 }`;
 
-  const headers = buildAuthHeaders(profile, true);
+  const headers = buildAuthHeaders(eff, true);
   let response: Response;
 
-  if (profile.protocol === 'gemini-native') {
+  if (eff.protocol === 'gemini-native') {
     const endpoint = baseUrl.includes('/v1beta')
       ? `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`
       : `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -801,7 +955,7 @@ Return ONLY valid JSON matching this schema:
         generationConfig: { responseMimeType: 'application/json' },
       }),
     });
-  } else if (profile.protocol === 'custom-json') {
+  } else if (eff.protocol === 'custom-json') {
     response = await fetch(baseUrl, {
       method: 'POST',
       headers,
@@ -809,7 +963,7 @@ Return ONLY valid JSON matching this schema:
       body: JSON.stringify({
         mode: 'plan-layers',
         model: model || undefined,
-        aspectRatio: aspectRatioToApiString(aspectRatio),
+        aspectRatio: resolvedRatioStr,
         creativeDirection,
         prompt: plannerPrompt,
         image: source.dataUrl,
@@ -850,7 +1004,7 @@ Return ONLY valid JSON matching this schema:
   }
 
   const json = (await response.json()) as unknown;
-  const text = extractTextFromRelayResponse(profile.protocol, json);
+  const text = extractTextFromRelayResponse(eff.protocol, json);
   if (!text) {
     throw new Error('No plan text/JSON returned by API');
   }
@@ -869,7 +1023,9 @@ export async function generateLayerViaRelay(
   source: { dataUrl: string; base64: string; mimeType: string; blob: Blob },
   spec: SplitLayerPlanItem,
   aspectRatio: AspectRatioId,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  customWidthMm?: number,
+  customHeightMm?: number
 ): Promise<{ rawUrl: string; processedUrl: string; nativeAlpha: boolean }> {
   const urlCheck = validateRelayBaseUrl(profile.baseUrl);
   if (!urlCheck.ok) {
@@ -880,6 +1036,7 @@ export async function generateLayerViaRelay(
   if (!model && profile.protocol !== 'custom-json') {
     throw new Error('Model ID is required');
   }
+  const apiRatio = aspectRatioToApiString(aspectRatio, customWidthMm, customHeightMm);
 
   let response: Response;
 
@@ -894,7 +1051,7 @@ export async function generateLayerViaRelay(
         layerKey: spec.layerKey,
         role: spec.role,
         zOffset: spec.zOffset,
-        aspectRatio: aspectRatioToApiString(aspectRatio),
+        aspectRatio: apiRatio,
         prompt: spec.prompt,
         image: source.dataUrl,
         imageBase64: source.base64,
@@ -928,7 +1085,7 @@ export async function generateLayerViaRelay(
         generationConfig: {
           responseModalities: ['IMAGE'],
           imageConfig: {
-            aspectRatio: aspectRatioToApiString(aspectRatio),
+            aspectRatio: apiRatio,
           },
         },
       }),

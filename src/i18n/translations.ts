@@ -11,6 +11,9 @@ export interface Translations {
     explodeActive: string;
     pureMode: string;
     pureModeTooltip: string;
+    pureModeNotice: string;
+    exitPureMode: string;
+    copyShareLink: string;
     resetView: string;
     fullscreen: string;
     exitFullscreen: string;
@@ -43,6 +46,8 @@ export interface Translations {
     pureToggle: string;
     loadIntoStudio: string;
     hoverHint: string;
+    tabAiGirls: string;
+    tabPhoto25d: string;
   };
   layers: {
     samplePacksTitle: string;
@@ -66,6 +71,9 @@ export interface Translations {
     alphaNone: string;
     tolerance: string;
     feather: string;
+    edgeChoke: string;
+    moveUp: string;
+    moveDown: string;
     blend: string;
     blendNormal: string;
     blendMultiply: string;
@@ -201,6 +209,14 @@ export interface Translations {
     tokenLabel: string;
     tokenPlaceholder: string;
     memoryOnlyHint: string;
+    testConnectionBtn: string;
+    testingConnectionBtn: string;
+    plannerOptionalTitle: string;
+    plannerHint: string;
+    plannerBaseUrlLabel: string;
+    plannerModelLabel: string;
+    plannerTokenLabel: string;
+    savedNonSecretHint: string;
     pipelineTitle: string;
     pipelineSubtitle: string;
     uploadSource: string;
@@ -258,6 +274,9 @@ export interface Translations {
     videoDesc: string;
     videoDurationLabel: string;
     videoBtn: string;
+    cancelExportBtn: string;
+    webmHint: string;
+    vectorSvgBtn: string;
     lockDepthTitle: string;
     lockDepthBadge: string;
     lockDepthDesc: string;
@@ -339,6 +358,8 @@ export interface Translations {
     wallpaperFitted: string;
     weExported: string;
     videoExported: (ext: string) => string;
+    videoCancelled: string;
+    shareLinkCopied: string;
   };
 }
 
@@ -380,6 +401,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       explodeActive: '合拢图层',
       pureMode: '纯享模式',
       pureModeTooltip: '一键隐藏文字、粒子与镀膜，纯享原始 3D 景深 (P)',
+      pureModeNotice: '当前处于「纯享模式」，已隐藏模板、文字与镀膜效果',
+      exitPureMode: '退出纯享预览',
+      copyShareLink: '复制直达链接',
       resetView: '重置视角',
       fullscreen: '全屏沉浸试看',
       exitFullscreen: '退出全屏试看',
@@ -412,6 +436,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pureToggle: '纯享模式',
       loadIntoStudio: '载入工坊精调',
       hoverHint: '移动指针体验实时视差',
+      tabAiGirls: 'AI 娘系列 (5)',
+      tabPhoto25d: '实拍 2.5D (4)',
     },
     layers: {
       samplePacksTitle: '内置示范套组',
@@ -435,6 +461,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       alphaNone: '原图直出',
       tolerance: '容差',
       feather: '边缘羽化',
+      edgeChoke: '去白边',
+      moveUp: '上移图层（交换到更前一层）',
+      moveDown: '下移图层（交换到更后一层）',
       blend: '混合模式',
       blendNormal: '正常',
       blendMultiply: '正片叠底',
@@ -570,6 +599,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       tokenLabel: 'API Token / 密钥（本地代理可留空）',
       tokenPlaceholder: 'sk-... / 任意自定义密钥',
       memoryOnlyHint: '无硬编码内置 API；密钥仅驻留当前页面内存，绝不写入本地缓存',
+      testConnectionBtn: '测试连接',
+      testingConnectionBtn: '检测中...',
+      plannerOptionalTitle: '独立拆层规划模型（可选 · 如 DeepSeek + Banana3 协同）',
+      plannerHint: '留空则默认复用上方主接口；填写后将用此模型规划 4 层蓝图，主接口专注出图',
+      plannerBaseUrlLabel: '规划模型 API 地址',
+      plannerModelLabel: '规划模型 ID（例如 deepseek-chat / gemini-2.5-flash）',
+      plannerTokenLabel: '规划模型密钥（留空则复用上方密钥）',
+      savedNonSecretHint: '仅安全缓存地址与模型名，密钥绝不落盘',
       pipelineTitle: 'AI 自主拆层与景深规划',
       pipelineSubtitle: '不限制框架：让 AI 自由发挥拆解内部元素，或直接编辑每层提示词与蓝图',
       uploadSource: '上传原图',
@@ -627,6 +664,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       videoDesc: '纯浏览器 30fps 录制闭环 4D 视差动态视频（MP4 / WebM），存到手机相册直接设为锁屏/桌面动态壁纸，也兼容手机 Wallpaper Engine',
       videoDurationLabel: '循环时长',
       videoBtn: '生成动态壁纸视频',
+      cancelExportBtn: '取消',
+      webmHint: '当前浏览器将编码为 WebM；建议录制期间保持页面在前台以防降帧',
+      vectorSvgBtn: '矢量刀版 .SVG',
       lockDepthTitle: '零安装 · 锁屏景深满屏高清图 (.png)',
       lockDepthBadge: '澎湃 OS / iOS 景深',
       lockDepthDesc: '自动去除圆角与边框的纯享满屏 PNG，适配小米澎湃 OS 锁屏景深与各主流手机静态/锁屏壁纸',
@@ -708,6 +748,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       wallpaperFitted: '已自动调整四层缩放比例，确保视差晃动不露边',
       weExported: '已导出 Wallpaper Engine 4D 壁纸包 (.zip)',
       videoExported: (ext) => `已导出 4D 无缝循环动态壁纸 (.${ext})，传到手机相册即可应用`,
+      videoCancelled: '已取消动态壁纸视频录制',
+      shareLinkCopied: '已复制当前作品直达分享链接',
     },
   },
   en: {
@@ -747,6 +789,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       explodeActive: 'Collapse 3D',
       pureMode: 'Pure 3D',
       pureModeTooltip: 'Hide text, particles & foil for pure 3D depth (P)',
+      pureModeNotice: 'Pure 3D Mode is active — overlays, text & coatings are hidden',
+      exitPureMode: 'Exit Pure Mode',
+      copyShareLink: 'Copy Share Link',
       resetView: 'Reset View',
       fullscreen: 'Fullscreen Preview',
       exitFullscreen: 'Exit Fullscreen',
@@ -779,6 +824,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pureToggle: 'Pure 3D',
       loadIntoStudio: 'Load in Studio',
       hoverHint: 'Hover card for live 4D tilt',
+      tabAiGirls: 'AI-Girls (5)',
+      tabPhoto25d: 'Photo 2.5D (4)',
     },
     layers: {
       samplePacksTitle: 'Built-In Sample Packs',
@@ -802,6 +849,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       alphaNone: 'Raw Image',
       tolerance: 'Tolerance',
       feather: 'Edge Feather',
+      edgeChoke: 'Edge Choke',
+      moveUp: 'Swap forward with upper layer',
+      moveDown: 'Swap backward with lower layer',
       blend: 'Blend Mode',
       blendNormal: 'Normal',
       blendMultiply: 'Multiply',
@@ -937,6 +987,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       tokenLabel: 'API Token (Optional for local proxy)',
       tokenPlaceholder: 'sk-... / any custom token',
       memoryOnlyHint: 'Zero hardcoded vendor APIs; credentials stay in page memory only',
+      testConnectionBtn: 'Test Connection',
+      testingConnectionBtn: 'Testing...',
+      plannerOptionalTitle: 'Separate Planner Model (Optional, e.g. DeepSeek + Banana3)',
+      plannerHint: 'Leave blank to reuse primary endpoint; fill to pair a reasoning LLM with an image model',
+      plannerBaseUrlLabel: 'Planner Endpoint / Base URL',
+      plannerModelLabel: 'Planner Model ID (e.g. deepseek-chat)',
+      plannerTokenLabel: 'Planner Token (Optional, reuses main token)',
+      savedNonSecretHint: 'Only non-secret URL/model names are cached locally; API keys never touch disk',
       pipelineTitle: 'Autonomous AI Layer Decomposition',
       pipelineSubtitle: 'No rigid framing—let AI freely design internal splits or edit every layer prompt directly',
       uploadSource: 'Upload Image',
@@ -994,6 +1052,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       videoDesc: 'Records a seamless closed-loop 4D parallax video (MP4 / WebM) ready to set directly as lock/home live wallpaper in Xiaomi/Android Gallery or Wallpaper Engine',
       videoDurationLabel: 'Loop Length',
       videoBtn: 'Record Live Video Wallpaper',
+      cancelExportBtn: 'Cancel',
+      webmHint: 'This browser encodes to WebM; keep tab active during recording for steady FPS',
+      vectorSvgBtn: 'Vector Die-Cut .SVG',
       lockDepthTitle: 'Zero-Install · Full-Bleed Depth PNG',
       lockDepthBadge: 'HyperOS / iOS Depth',
       lockDepthDesc: 'Borderless square-edge pure-mode PNG ready for Xiaomi HyperOS Depth Lock Screen & mainstream phones',
@@ -1075,6 +1136,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       wallpaperFitted: 'Auto-fitted L1–L4 layer scales for seamless parallax bleed',
       weExported: 'Exported Wallpaper Engine 4D package (.zip)',
       videoExported: (ext) => `Recorded 4D looping live wallpaper (.${ext})`,
+      videoCancelled: 'Live video wallpaper recording cancelled',
+      shareLinkCopied: 'Copied direct share link to clipboard',
     },
   },
 };

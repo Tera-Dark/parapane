@@ -1,4 +1,5 @@
 import type {
+  ParaPaneProjectFile,
   ParaPaneWorkspaceBackup,
   SavedCardRecord,
   VaultAssetCategory,
@@ -9,13 +10,15 @@ import { deserializeProject, PROJECT_SCHEMA, serializeProject } from './projectS
 export const WORKSPACE_BACKUP_SCHEMA = 'parapane.workspace.v1' as const;
 
 const DB_NAME = 'parapane_studio_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_CARDS = 'cards';
 const STORE_ASSETS = 'assets';
+const STORE_DRAFTS = 'drafts';
 
 // Fallback in-memory stores when IndexedDB is unavailable (e.g., private browsing or Node tests)
 const memoryCards = new Map<string, SavedCardRecord>();
 const memoryAssets = new Map<string, VaultAssetRecord>();
+let memoryAutoDraft: ParaPaneProjectFile | null = null;
 
 export function generateResourceId(prefix: 'card' | 'asset'): string {
   const rand =
@@ -202,6 +205,9 @@ function openStudioDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_ASSETS)) {
         db.createObjectStore(STORE_ASSETS, { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains(STORE_DRAFTS)) {
+        db.createObjectStore(STORE_DRAFTS, { keyPath: 'id' });
+      }
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -268,21 +274,13 @@ export async function listSavedCards(): Promise<SavedCardRecord[]> {
 export async function saveCardRecord(record: SavedCardRecord): Promise<void> {
   memoryCards.set(record.id, record);
   if (!hasIndexedDb()) return;
-  try {
-    await idbPut(STORE_CARDS, record);
-  } catch {
-    // Fallback already stored in memoryCards
-  }
+  await idbPut(STORE_CARDS, record);
 }
 
 export async function deleteCardRecord(id: string): Promise<void> {
   memoryCards.delete(id);
   if (!hasIndexedDb()) return;
-  try {
-    await idbDelete(STORE_CARDS, id);
-  } catch {
-    // ignore
-  }
+  await idbDelete(STORE_CARDS, id);
 }
 
 export async function listVaultAssets(): Promise<VaultAssetRecord[]> {
@@ -300,19 +298,42 @@ export async function listVaultAssets(): Promise<VaultAssetRecord[]> {
 export async function saveVaultAsset(record: VaultAssetRecord): Promise<void> {
   memoryAssets.set(record.id, record);
   if (!hasIndexedDb()) return;
-  try {
-    await idbPut(STORE_ASSETS, record);
-  } catch {
-    // Fallback already stored in memoryAssets
-  }
+  await idbPut(STORE_ASSETS, record);
 }
 
 export async function deleteVaultAsset(id: string): Promise<void> {
   memoryAssets.delete(id);
   if (!hasIndexedDb()) return;
+  await idbDelete(STORE_ASSETS, id);
+}
+
+interface DraftEnvelope {
+  id: string;
+  file: ParaPaneProjectFile;
+}
+
+export async function saveAutoDraftRecord(file: ParaPaneProjectFile): Promise<void> {
+  memoryAutoDraft = file;
+  if (!hasIndexedDb()) return;
+  await idbPut<DraftEnvelope>(STORE_DRAFTS, { id: 'active', file });
+}
+
+export async function loadAutoDraftRecord(): Promise<ParaPaneProjectFile | null> {
+  if (!hasIndexedDb()) {
+    return memoryAutoDraft;
+  }
   try {
-    await idbDelete(STORE_ASSETS, id);
+    const db = await openStudioDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_DRAFTS, 'readonly');
+      const req = tx.objectStore(STORE_DRAFTS).get('active');
+      req.onsuccess = () => {
+        const row = req.result as DraftEnvelope | undefined;
+        resolve(row?.file ?? memoryAutoDraft);
+      };
+      req.onerror = () => reject(req.error);
+    });
   } catch {
-    // ignore
+    return memoryAutoDraft;
   }
 }

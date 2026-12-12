@@ -1,7 +1,7 @@
 import type { CardProjectState, LayerConfig, LayerKey, SceneId } from '../types/card';
 import { resolveAspectSpec } from '../types/card';
 import { loadImageElement } from './alphaMatting';
-import { sanitizeExportFileName } from './canvasExporter';
+import { sanitizeExportFileName, svgToImage } from './canvasExporter';
 import { computeLayerDrawRect } from './layerLayout';
 import { buildTemplateBehindSVG, buildTemplateFrontSVG, sanitizeCustomSvg } from './templates';
 import { createZipArchive, type ZipFileEntry } from './zipBuilder';
@@ -215,21 +215,35 @@ export function buildWallpaperEngineHtml(
   const initPure = Boolean(state.craft.pureMode);
   const initFx = state.craft.fx || 'none';
 
-  const layerMarkup = (['l1', 'l2', 'l3', 'l4'] as LayerKey[])
-    .filter((k) => Boolean(layerFiles[k]))
-    .map((k) => {
-      const opacity = state.layers[k].opacity ?? 1;
-      const blend = state.layers[k].blend === 'normal' ? 'normal' : state.layers[k].blend;
-      return `      <img id="layer-${k}" class="pp-layer" src="${layerFiles[k]}" alt="${k}" style="opacity:${opacity};mix-blend-mode:${blend};" draggable="false" />`;
-    })
-    .join('\n');
+  const layerTags: string[] = [];
+  (['l1', 'l2', 'l3', 'l4'] as LayerKey[]).forEach((k) => {
+    if (!layerFiles[k]) return;
+    const opacity = state.layers[k].opacity ?? 1;
+    const blend = state.layers[k].blend === 'normal' ? 'normal' : state.layers[k].blend;
+    layerTags.push(
+      `      <img id="layer-${k}" class="pp-layer" src="${layerFiles[k]}" alt="${k}" style="opacity:${opacity};mix-blend-mode:${blend};" draggable="false" />`
+    );
+    if (k === 'l1' && overlaySvgs?.behindSvg) {
+      const behindUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(overlaySvgs.behindSvg)}`;
+      layerTags.push(
+        `      <img id="overlay-behind" class="pp-overlay${initPure ? ' pp-hidden' : ''}" src="${behindUri}" alt="" />`
+      );
+    }
+  });
+  const layerMarkup = layerTags.join('\n');
 
-  const behindDataUri = overlaySvgs?.behindSvg
-    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(overlaySvgs.behindSvg)}`
-    : '';
   const frontDataUri = overlaySvgs?.frontSvg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(overlaySvgs.frontSvg)}`
     : '';
+
+  const baseFactors: Record<LayerKey, number> = { l1: -0.9, l2: -0.42, l3: 0.36, l4: 0.88 };
+  const clampFactor = (v: number) => Number(Math.max(-1.35, Math.min(1.35, v)).toFixed(3));
+  const resolvedFactors: Record<LayerKey, number> = {
+    l1: clampFactor(baseFactors.l1 + (state.layers.l1.zOffset || 0) * 0.012),
+    l2: clampFactor(baseFactors.l2 + (state.layers.l2.zOffset || 0) * 0.012),
+    l3: clampFactor(baseFactors.l3 + (state.layers.l3.zOffset || 0) * 0.012),
+    l4: clampFactor(baseFactors.l4 + (state.layers.l4.zOffset || 0) * 0.012),
+  };
 
   return `<!doctype html>
 <html lang="en">
@@ -269,7 +283,6 @@ export function buildWallpaperEngineHtml(
 <body>
   <div id="pp-stage">
 ${layerMarkup}
-${behindDataUri ? `    <img id="overlay-behind" class="pp-overlay${initPure ? ' pp-hidden' : ''}" src="${behindDataUri}" alt="" />` : ''}
 ${frontDataUri ? `    <img id="overlay-front" class="pp-overlay${initPure ? ' pp-hidden' : ''}" src="${frontDataUri}" alt="" />` : ''}
     <canvas id="pp-fx" class="${initPure ? 'pp-hidden' : ''}"></canvas>
   </div>
@@ -357,7 +370,7 @@ ${frontDataUri ? `    <img id="overlay-front" class="pp-overlay${initPure ? ' pp
       window.addEventListener('resize', resizeFx);
       resizeFx();
 
-      var FACTORS = { l1: -0.9, l2: -0.42, l3: 0.36, l4: 0.88 };
+      var FACTORS = ${JSON.stringify(resolvedFactors)};
 
       function tick(now) {
         var t = now * 0.001;
@@ -463,7 +476,7 @@ function drawCoverAlignedLayer(
   item: LoadedRaster,
   targetW: number,
   targetH: number,
-  options: { autoCover: boolean; shiftX?: number; shiftY?: number; extraRotDeg?: number }
+  options: { autoCover: boolean; viewBoxW: number; shiftX?: number; shiftY?: number; extraRotDeg?: number }
 ): void {
   const { layer, img, key } = item;
   const { drawW, drawH } = computeLayerDrawRect(key, targetW, targetH, img.width, img.height);
@@ -471,8 +484,7 @@ function drawCoverAlignedLayer(
     ? Math.max((targetW * OVERSCAN_BLEED) / drawW, (targetH * OVERSCAN_BLEED) / drawH)
     : 0;
   const effectiveScale = Math.max(layer.scale, minCoverScale);
-  const viewSpecW = targetW / 3;
-  const scaleRatio = targetW / Math.max(1, viewSpecW);
+  const scaleRatio = targetW / Math.max(1, options.viewBoxW);
 
   ctx.save();
   ctx.globalAlpha = layer.opacity;
@@ -485,23 +497,6 @@ function drawCoverAlignedLayer(
   ctx.scale(effectiveScale, effectiveScale);
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
-}
-
-function svgToImage(svgStr: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = (err) => {
-      URL.revokeObjectURL(url);
-      reject(err);
-    };
-    img.src = url;
-  });
 }
 
 export async function renderFullBleedWallpaperCanvas(
@@ -524,7 +519,7 @@ export async function renderFullBleedWallpaperCanvas(
   const spec = resolveAspectSpec(state.craft);
 
   for (const item of rasters) {
-    drawCoverAlignedLayer(ctx, item, width, height, { autoCover });
+    drawCoverAlignedLayer(ctx, item, width, height, { autoCover, viewBoxW: spec.viewBoxW });
     if (item.key === 'l1' && !pure) {
       const behindSvg =
         sanitizeCustomSvg(state.customBehindSvg) ??
@@ -612,6 +607,9 @@ export async function exportWallpaperEnginePackage(
   const entries: ZipFileEntry[] = [];
   const layerFiles: Partial<Record<LayerKey, string>> = {};
 
+  const spec = resolveAspectSpec(state.craft);
+  const scaleRatio = dims.width / Math.max(1, spec.viewBoxW);
+
   for (let i = 0; i < rasters.length; i++) {
     const item = rasters[i];
     const layerCanvas = document.createElement('canvas');
@@ -630,7 +628,10 @@ export async function exportWallpaperEnginePackage(
     const minCover = Math.max(bleedW / drawW, bleedH / drawH);
     const effectiveScale = Math.max(item.layer.scale, minCover);
 
-    lctx.translate(bleedW / 2, bleedH / 2);
+    lctx.translate(
+      bleedW / 2 + item.layer.offsetX * scaleRatio,
+      bleedH / 2 + item.layer.offsetY * scaleRatio
+    );
     lctx.rotate((item.layer.rotation * Math.PI) / 180);
     lctx.scale(effectiveScale, effectiveScale);
     lctx.drawImage(item.img, -drawW / 2, -drawH / 2, drawW, drawH);
@@ -659,7 +660,6 @@ export async function exportWallpaperEnginePackage(
   });
   onProgress?.(82);
 
-  const spec = resolveAspectSpec(state.craft);
   const behindSvg =
     sanitizeCustomSvg(state.customBehindSvg) ??
     buildTemplateBehindSVG(state.template, state.copy, spec);
@@ -712,8 +712,12 @@ export async function exportLoopingVideoWallpaper(
   state: CardProjectState,
   target: WallpaperTargetPreset,
   durationSec: 4 | 6 = 4,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  signal?: AbortSignal
 ): Promise<{ mimeType: string; ext: 'mp4' | 'webm' }> {
+  if (signal?.aborted) {
+    throw new DOMException('Video export cancelled', 'AbortError');
+  }
   const chosen = selectSupportedVideoMime();
   if (!chosen) {
     throw new Error('Browser MediaRecorder video encoding is not supported in this environment.');
@@ -775,6 +779,11 @@ export async function exportLoopingVideoWallpaper(
   recorder.start();
 
   for (let frame = 0; frame < totalFrames; frame++) {
+    if (signal?.aborted) {
+      recorder.stop();
+      await stopPromise.catch(() => null);
+      throw new DOMException('Video export cancelled', 'AbortError');
+    }
     const p = frame / totalFrames;
     const loop = computeSeamlessLoopTilt(p, state.craft.depth);
     const nx = loop.rotY / 10;
@@ -796,6 +805,7 @@ export async function exportLoopingVideoWallpaper(
 
       drawCoverAlignedLayer(ctx, item, dims.width, dims.height, {
         autoCover: true,
+        viewBoxW: spec.viewBoxW,
         shiftX: nx * amp * f + liveX,
         shiftY: ny * amp * f + liveY,
         extraRotDeg: extraRot,

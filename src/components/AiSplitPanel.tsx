@@ -40,6 +40,7 @@ import {
   RelayRateLimitError,
   serializeRelayTemplateJson,
   serializeSplitPlanJson,
+  testRelayConnection,
   validateRelayBaseUrl,
 } from '../utils/relayImageApi';
 
@@ -48,6 +49,8 @@ export type LayerGenStatus = 'idle' | 'generating' | 'done' | 'error';
 interface AiSplitPanelProps {
   t: Translations;
   aspectRatio: AspectRatioId;
+  customWidthMm?: number;
+  customHeightMm?: number;
   currentHeroUrl: string | null;
   profile: RelayApiProfile;
   onUpdateProfile: (patch: Partial<RelayApiProfile>) => void;
@@ -68,6 +71,8 @@ const ALL_KEYS: LayerKey[] = ['l1', 'l2', 'l3', 'l4'];
 export function AiSplitPanel({
   t,
   aspectRatio,
+  customWidthMm,
+  customHeightMm,
   currentHeroUrl,
   profile,
   onUpdateProfile,
@@ -77,13 +82,18 @@ export function AiSplitPanel({
   onNotify,
 }: AiSplitPanelProps) {
   const [showKey, setShowKey] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(() =>
+    Boolean(profile.plannerBaseUrl || profile.plannerModel)
+  );
+  const [testingConn, setTestingConn] = useState(false);
+  const [connResult, setConnResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | null>(null);
   const [sourceName, setSourceName] = useState<string>('');
   const [seedMode, setSeedMode] = useState<SplitPresetId>('freeform');
   const [creativeDirection, setCreativeDirection] = useState('');
   const [creativeConcept, setCreativeConcept] = useState('');
   const [layerSpecs, setLayerSpecs] = useState<SplitLayerPlanItem[]>(() =>
-    buildBanana3LayerPrompts('freeform', aspectRatio)
+    buildBanana3LayerPrompts('freeform', aspectRatio, '', customWidthMm, customHeightMm)
   );
   const [expandedSpecKey, setExpandedSpecKey] = useState<LayerKey | null>(null);
   const [selectedLayers, setSelectedLayers] = useState<Record<LayerKey, boolean>>({
@@ -113,7 +123,17 @@ export function AiSplitPanel({
   const handleApplySeed = (mode: SplitPresetId) => {
     setSeedMode(mode);
     setCreativeConcept('');
-    setLayerSpecs(buildBanana3LayerPrompts(mode, aspectRatio, creativeDirection));
+    setLayerSpecs(
+      buildBanana3LayerPrompts(mode, aspectRatio, creativeDirection, customWidthMm, customHeightMm)
+    );
+  };
+
+  const handleTestConnection = async () => {
+    setTestingConn(true);
+    setConnResult(null);
+    const res = await testRelayConnection(profile);
+    setTestingConn(false);
+    setConnResult(res.ok ? { ok: true, msg: res.detail } : { ok: false, msg: res.error });
   };
 
   const handleUpdateLayerSpec = (key: LayerKey, patch: Partial<SplitLayerPlanItem>) => {
@@ -181,7 +201,13 @@ export function AiSplitPanel({
   };
 
   const handleExportPromptsMd = () => {
-    const md = exportBanana3PromptsMarkdown(layerSpecs, aspectRatio, creativeDirection);
+    const md = exportBanana3PromptsMarkdown(
+      layerSpecs,
+      aspectRatio,
+      creativeDirection,
+      customWidthMm,
+      customHeightMm
+    );
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -240,7 +266,9 @@ export function AiSplitPanel({
         normalizedSource,
         aspectRatio,
         creativeDirection,
-        controller.signal
+        controller.signal,
+        customWidthMm,
+        customHeightMm
       );
       setLayerSpecs(plan.layers);
       setCreativeConcept(plan.creativeConcept ?? '');
@@ -313,7 +341,9 @@ export function AiSplitPanel({
                 normalizedSource,
                 spec,
                 aspectRatio,
-                controller.signal
+                controller.signal,
+                customWidthMm,
+                customHeightMm
               );
               onApplyGeneratedLayer(
                 key,
@@ -466,9 +496,93 @@ export function AiSplitPanel({
           </div>
         </label>
 
-        <div className="flex items-center gap-1.5 text-[10.5px] text-emerald-700 dark:text-emerald-300/90 pt-0.5">
-          <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{t.aiSplit.memoryOnlyHint}</span>
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center gap-1.5 text-[10.5px] text-emerald-700 dark:text-emerald-300/90 min-w-0">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.aiSplit.savedNonSecretHint}</span>
+          </div>
+          <button
+            type="button"
+            disabled={testingConn || !profile.baseUrl.trim()}
+            onClick={() => void handleTestConnection()}
+            className="shrink-0 h-7 px-2.5 rounded-full apple-glass-pill text-[10.5px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-45"
+          >
+            {testingConn ? t.aiSplit.testingConnectionBtn : t.aiSplit.testConnectionBtn}
+          </button>
+        </div>
+
+        {connResult && (
+          <div
+            role="status"
+            className={`px-2.5 py-1.5 rounded-[10px] text-[10.5px] font-mono-code truncate ${
+              connResult.ok
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+            }`}
+          >
+            {connResult.msg}
+          </div>
+        )}
+
+        {/* Optional Separate Reasoning Planner Model (e.g. DeepSeek + Banana3) */}
+        <div className="pt-1 border-t border-slate-900/8 dark:border-white/10 space-y-2">
+          <button
+            type="button"
+            onClick={() => setPlannerOpen((v) => !v)}
+            aria-expanded={plannerOpen}
+            className="w-full flex items-center justify-between gap-2 text-[10.5px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+          >
+            <span className="truncate">{t.aiSplit.plannerOptionalTitle}</span>
+            {plannerOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+          </button>
+
+          {plannerOpen && (
+            <div className="space-y-2 pt-1">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {t.aiSplit.plannerHint}
+              </p>
+              <select
+                value={profile.plannerProtocol ?? 'openai-chat'}
+                onChange={(e) =>
+                  onUpdateProfile({
+                    plannerProtocol: e.target.value as Exclude<RelayProtocol, 'openai-images'>,
+                  })
+                }
+                aria-label={t.aiSplit.protocolLabel}
+                className="w-full h-7.5 px-2.5 rounded-[10px] apple-input text-[11px] text-slate-800 dark:text-slate-100"
+              >
+                <option value="openai-chat">{t.aiSplit.protoOpenAiChat}</option>
+                <option value="gemini-native">{t.aiSplit.protoGemini}</option>
+                <option value="custom-json">{t.aiSplit.protoCustomJson}</option>
+              </select>
+              <input
+                type="url"
+                value={profile.plannerBaseUrl ?? ''}
+                onChange={(e) => onUpdateProfile({ plannerBaseUrl: e.target.value })}
+                placeholder={t.aiSplit.plannerBaseUrlLabel}
+                className="w-full h-7.5 px-2.5 rounded-[10px] apple-input text-[11px] font-mono-code text-slate-800 dark:text-slate-100"
+              />
+              <input
+                type="text"
+                value={profile.plannerModel ?? ''}
+                onChange={(e) => onUpdateProfile({ plannerModel: e.target.value })}
+                placeholder={t.aiSplit.plannerModelLabel}
+                className="w-full h-7.5 px-2.5 rounded-[10px] apple-input text-[11px] font-mono-code text-slate-800 dark:text-slate-100"
+              />
+              <input
+                type="password"
+                value={profile.plannerApiKey ?? ''}
+                onChange={(e) => onUpdateProfile({ plannerApiKey: e.target.value })}
+                autoComplete="off"
+                placeholder={t.aiSplit.plannerTokenLabel}
+                className="w-full h-7.5 px-2.5 rounded-[10px] apple-input text-[11px] font-mono-code text-slate-800 dark:text-slate-100"
+              />
+            </div>
+          )}
         </div>
       </section>
 

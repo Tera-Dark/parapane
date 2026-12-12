@@ -150,14 +150,14 @@ export function TopBar({
           <span>{t.actions.pureMode}</span>
         </button>
 
-        <div className="hidden sm:flex items-center gap-1 pl-1">
+        <div className="flex items-center gap-1 pl-0.5 sm:pl-1">
           <button
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
             aria-label={t.actions.undo}
-            title={t.actions.undo}
-            className="w-8 h-8 rounded-full apple-glass-pill flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            title={`${t.actions.undo} (Ctrl/Cmd + Z)`}
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full apple-glass-pill flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -166,8 +166,8 @@ export function TopBar({
             onClick={onRedo}
             disabled={!canRedo}
             aria-label={t.actions.redo}
-            title={t.actions.redo}
-            className="w-8 h-8 rounded-full apple-glass-pill flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            title={`${t.actions.redo} (Ctrl/Cmd + Shift + Z)`}
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-full apple-glass-pill flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

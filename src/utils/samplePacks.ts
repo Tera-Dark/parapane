@@ -11,26 +11,26 @@ import type {
   TemplateId,
 } from '../types/card';
 import { processImageWithMatting } from './alphaMatting';
-import dsL1Url from '../assets/images/ds_l1_caustics.png';
-import dsL2Url from '../assets/images/ds_l2_tail_waves.png';
-import dsL3Url from '../assets/images/ds_l3_hero.png';
-import dsL4Url from '../assets/images/ds_l4_whales.png';
-import gptL1Url from '../assets/images/gpt_l1_prism.png';
-import gptL2Url from '../assets/images/gpt_l2_wings_tail.png';
-import gptL3Url from '../assets/images/gpt_l3_hero.png';
-import gptL4Url from '../assets/images/gpt_l4_charms.png';
-import cldL1Url from '../assets/images/cld_l1_sunbeams.png';
-import cldL2Url from '../assets/images/cld_l2_ribbons_pages.png';
-import cldL3Url from '../assets/images/cld_l3_hero.png';
-import cldL4Url from '../assets/images/cld_l4_charms.png';
-import grkL1Url from '../assets/images/grk_l1_eclipse.png';
-import grkL2Url from '../assets/images/grk_l2_goth_ribbons.png';
-import grkL3Url from '../assets/images/grk_l3_hero.png';
-import grkL4Url from '../assets/images/grk_l4_charms.png';
-import gemL1Url from '../assets/images/gem_l1_nebula.png';
-import gemL2Url from '../assets/images/gem_l2_tail_ribbons.png';
-import gemL3Url from '../assets/images/gem_l3_hero.png';
-import gemL4Url from '../assets/images/gem_l4_stars.png';
+import dsL1Url from '../assets/images/ds_l1_caustics.webp';
+import dsL2Url from '../assets/images/ds_l2_tail_waves.webp';
+import dsL3Url from '../assets/images/ds_l3_hero.webp';
+import dsL4Url from '../assets/images/ds_l4_whales.webp';
+import gptL1Url from '../assets/images/gpt_l1_prism.webp';
+import gptL2Url from '../assets/images/gpt_l2_wings_tail.webp';
+import gptL3Url from '../assets/images/gpt_l3_hero.webp';
+import gptL4Url from '../assets/images/gpt_l4_charms.webp';
+import cldL1Url from '../assets/images/cld_l1_sunbeams.webp';
+import cldL2Url from '../assets/images/cld_l2_ribbons_pages.webp';
+import cldL3Url from '../assets/images/cld_l3_hero.webp';
+import cldL4Url from '../assets/images/cld_l4_charms.webp';
+import grkL1Url from '../assets/images/grk_l1_eclipse.webp';
+import grkL2Url from '../assets/images/grk_l2_goth_ribbons.webp';
+import grkL3Url from '../assets/images/grk_l3_hero.webp';
+import grkL4Url from '../assets/images/grk_l4_charms.webp';
+import gemL1Url from '../assets/images/gem_l1_nebula.webp';
+import gemL2Url from '../assets/images/gem_l2_tail_ribbons.webp';
+import gemL3Url from '../assets/images/gem_l3_hero.webp';
+import gemL4Url from '../assets/images/gem_l4_stars.webp';
 
 function publicAssetUrl(relativePath: string): string {
   const env = (import.meta as { env?: { BASE_URL?: string } }).env;

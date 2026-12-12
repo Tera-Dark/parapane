@@ -1,11 +1,16 @@
 import { ArrowUpRight, Focus, Layers, Sparkles, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { Locale } from '../types/card';
-import { ASPECT_RATIOS, SCENE_META } from '../types/card';
+import { resolveAspectSpec, SCENE_META } from '../types/card';
 import { LAYER_LAYOUT_SPEC } from '../utils/layerLayout';
 import { computeHeroFloatShadow } from '../utils/parallaxMath';
-import { getSamplePackPreset, SAMPLE_PACKS, type SamplePackMeta } from '../utils/samplePacks';
+import {
+  getSamplePackPreset,
+  PUBLIC_PHOTO_25D_PACKS,
+  SAMPLE_PACKS,
+  type SamplePackMeta,
+} from '../utils/samplePacks';
 import { buildTemplateBehindSVG, buildTemplateFrontSVG } from '../utils/templates';
 
 interface ShowcaseGalleryModalProps {
@@ -40,11 +45,29 @@ function ShowcaseMiniCard({
   onSelect: () => void;
   onQuickExportPng: () => void;
 }) {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, px: 50, py: 50 });
+  const cardRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
+  const layerRefs = useRef<Record<'l1' | 'l2' | 'l3' | 'l4' | 'l5', HTMLDivElement | null>>({
+    l1: null,
+    l2: null,
+    l3: null,
+    l4: null,
+    l5: null,
+  });
+  const opticalRef = useRef<HTMLDivElement>(null);
+  const glassRef = useRef<HTMLDivElement>(null);
 
   const preset = useMemo(() => getSamplePackPreset(pack.id), [pack.id]);
   const copy = locale === 'zh' ? pack.copyZh : pack.copyEn;
-  const spec = ASPECT_RATIOS['64:100'];
+  const spec = useMemo(
+    () =>
+      resolveAspectSpec({
+        aspectRatio: pack.recommendedAspectRatio ?? '64:100',
+        customWidthMm: pack.recommendedCustomWidthMm,
+        customHeightMm: pack.recommendedCustomHeightMm,
+      }),
+    [pack.recommendedAspectRatio, pack.recommendedCustomWidthMm, pack.recommendedCustomHeightMm]
+  );
   const behindSvg = useMemo(
     () => buildTemplateBehindSVG(pack.recommendedTemplate, copy, spec),
     [pack.recommendedTemplate, copy, spec]
@@ -54,13 +77,41 @@ function ShowcaseMiniCard({
     [pack.recommendedTemplate, copy, spec]
   );
 
-  const rx = exploded ? 12 + tilt.rx * 0.45 : tilt.rx;
-  const ry = exploded ? -22 + tilt.ry * 0.45 : tilt.ry;
+  const baseRx = exploded ? 12 : 0;
+  const baseRy = exploded ? -22 : 0;
   const zOffsets = exploded
     ? { l1: -34, l2: -14, l3: 6, l4: 26, l5: 42 }
     : { l1: -11, l2: -4, l3: 4, l4: 10, l5: 14 };
   const pFactors = { l1: -0.9, l2: -0.4, l3: 0.32, l4: 0.85, l5: 0.1 };
-  const heroShadow = computeHeroFloatShadow(rx, ry);
+  const effectivePure = pureMode || Boolean(pack.recommendedPureMode);
+  const baseShadow = computeHeroFloatShadow(baseRx, baseRy);
+
+  const applyTiltDom = (rxDelta: number, ryDelta: number, px: number, py: number) => {
+    const rx = baseRx + (exploded ? rxDelta * 0.45 : rxDelta);
+    const ry = baseRy + (exploded ? ryDelta * 0.45 : ryDelta);
+    const hs = computeHeroFloatShadow(rx, ry);
+    if (cardRef.current) {
+      cardRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) ${exploded ? 'scale(0.88)' : ''}`;
+      cardRef.current.style.setProperty('--hero-sx', `${hs.x}px`);
+      cardRef.current.style.setProperty('--hero-sy', `${hs.y}px`);
+    }
+    if (shadowRef.current) {
+      shadowRef.current.style.transform = `translate3d(${(-ry * 0.9).toFixed(1)}px, ${(14 + rx * 0.6).toFixed(1)}px, -22px)`;
+    }
+    (['l1', 'l2', 'l3', 'l4', 'l5'] as const).forEach((k) => {
+      const el = layerRefs.current[k];
+      if (!el) return;
+      el.style.transform = `translate3d(${(ry * pFactors[k]).toFixed(1)}px, ${(-rx * pFactors[k]).toFixed(1)}px, ${zOffsets[k]}px)`;
+    });
+    if (opticalRef.current) {
+      opticalRef.current.style.setProperty('--pointer-x', `${px.toFixed(1)}%`);
+      opticalRef.current.style.setProperty('--pointer-y', `${py.toFixed(1)}%`);
+    }
+    if (glassRef.current) {
+      glassRef.current.style.setProperty('--pointer-x', `${px.toFixed(1)}%`);
+      glassRef.current.style.setProperty('--pointer-y', `${py.toFixed(1)}%`);
+    }
+  };
 
   const dark = SCENE_META[pack.recommendedScene].dark;
 
@@ -78,18 +129,18 @@ function ShowcaseMiniCard({
           const rect = e.currentTarget.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-          setTilt({
-            rx: Math.max(-14, Math.min(14, -ny * 13)),
-            ry: Math.max(-16, Math.min(16, nx * 15)),
-            px: Math.max(0, Math.min(100, ((nx + 1) / 2) * 100)),
-            py: Math.max(0, Math.min(100, ((ny + 1) / 2) * 100)),
-          });
+          applyTiltDom(
+            Math.max(-14, Math.min(14, -ny * 13)),
+            Math.max(-16, Math.min(16, nx * 15)),
+            Math.max(0, Math.min(100, ((nx + 1) / 2) * 100)),
+            Math.max(0, Math.min(100, ((ny + 1) / 2) * 100))
+          );
         }}
-        onPointerLeave={() => setTilt({ rx: 0, ry: 0, px: 50, py: 50 })}
+        onPointerLeave={() => applyTiltDom(0, 0, 50, 50)}
         className={`relative h-[320px] sm:h-[340px] flex items-center justify-center overflow-hidden scene-${pack.recommendedScene} select-none`}
         style={{ perspective: '1050px' }}
       >
-        {/* Top corner AI-girl badge */}
+        {/* Top corner badge */}
         <span
           className={`absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded-full text-[10px] font-mono-code font-medium backdrop-blur-md border ${
             dark
@@ -101,19 +152,23 @@ function ShowcaseMiniCard({
         </span>
 
         <div
-          className="relative w-[176px] aspect-[64/100] transition-transform duration-200 ease-out"
+          ref={cardRef}
+          className="relative transition-transform duration-200 ease-out"
           style={{
+            width: spec.widthRatio / spec.heightRatio < 0.6 ? '152px' : '176px',
+            aspectRatio: `${spec.widthRatio} / ${spec.heightRatio}`,
             transformStyle: 'preserve-3d',
-            transform: `rotateX(${rx}deg) rotateY(${ry}deg) ${exploded ? 'scale(0.88)' : ''}`,
-            ['--hero-sx' as string]: `${heroShadow.x}px`,
-            ['--hero-sy' as string]: `${heroShadow.y}px`,
+            transform: `rotateX(${baseRx}deg) rotateY(${baseRy}deg) ${exploded ? 'scale(0.88)' : ''}`,
+            ['--hero-sx' as string]: `${baseShadow.x}px`,
+            ['--hero-sy' as string]: `${baseShadow.y}px`,
           }}
         >
           {/* Cast shadow */}
           <div
+            ref={shadowRef}
             className="card-cast-shadow"
             style={{
-              transform: `translate3d(${-ry * 0.9}px, ${14 + rx * 0.6}px, -22px)`,
+              transform: `translate3d(${-baseRy * 0.9}px, ${14 + baseRx * 0.6}px, -22px)`,
               borderRadius: '14px',
             }}
           />
@@ -143,10 +198,13 @@ function ShowcaseMiniCard({
 
           {/* L1 */}
           <div
+            ref={(el) => {
+              layerRefs.current.l1 = el;
+            }}
             className="card-layer"
             style={{
               borderRadius: '14px',
-              transform: `translate3d(${ry * pFactors.l1}px, ${-rx * pFactors.l1}px, ${zOffsets.l1}px)`,
+              transform: `translate3d(${baseRy * pFactors.l1}px, ${-baseRx * pFactors.l1}px, ${zOffsets.l1}px)`,
             }}
           >
             <div className="card-layer-inner" style={{ borderRadius: '14px' }}>
@@ -163,7 +221,7 @@ function ShowcaseMiniCard({
                     }}
                   />
                 )}
-                {!pureMode && (
+                {!effectivePure && (
                   <div className="absolute inset-0" dangerouslySetInnerHTML={{ __html: behindSvg }} />
                 )}
               </div>
@@ -172,10 +230,13 @@ function ShowcaseMiniCard({
 
           {/* L2 */}
           <div
+            ref={(el) => {
+              layerRefs.current.l2 = el;
+            }}
             className="card-layer"
             style={{
               borderRadius: '14px',
-              transform: `translate3d(${ry * pFactors.l2}px, ${-rx * pFactors.l2}px, ${zOffsets.l2}px)`,
+              transform: `translate3d(${baseRy * pFactors.l2}px, ${-baseRx * pFactors.l2}px, ${zOffsets.l2}px)`,
             }}
           >
             <div className="card-layer-inner" style={{ borderRadius: '14px' }}>
@@ -198,10 +259,13 @@ function ShowcaseMiniCard({
 
           {/* L3 Hero */}
           <div
+            ref={(el) => {
+              layerRefs.current.l3 = el;
+            }}
             className="card-layer"
             style={{
               borderRadius: '14px',
-              transform: `translate3d(${ry * pFactors.l3}px, ${-rx * pFactors.l3}px, ${zOffsets.l3}px)`,
+              transform: `translate3d(${baseRy * pFactors.l3}px, ${-baseRx * pFactors.l3}px, ${zOffsets.l3}px)`,
             }}
           >
             <div className="card-layer-inner" style={{ borderRadius: '14px' }}>
@@ -224,10 +288,13 @@ function ShowcaseMiniCard({
 
           {/* L4 Foreground Charms */}
           <div
+            ref={(el) => {
+              layerRefs.current.l4 = el;
+            }}
             className="card-layer"
             style={{
               borderRadius: '14px',
-              transform: `translate3d(${ry * pFactors.l4}px, ${-rx * pFactors.l4}px, ${zOffsets.l4}px)`,
+              transform: `translate3d(${baseRy * pFactors.l4}px, ${-baseRx * pFactors.l4}px, ${zOffsets.l4}px)`,
             }}
           >
             <div className="card-layer-inner" style={{ borderRadius: '14px' }}>
@@ -250,31 +317,36 @@ function ShowcaseMiniCard({
 
           {/* L5 Front SVG + Optical Coating */}
           <div
+            ref={(el) => {
+              layerRefs.current.l5 = el;
+            }}
             className="card-layer"
             style={{
               borderRadius: '14px',
-              transform: `translate3d(${ry * pFactors.l5}px, ${-rx * pFactors.l5}px, ${zOffsets.l5}px)`,
+              transform: `translate3d(${baseRy * pFactors.l5}px, ${-baseRx * pFactors.l5}px, ${zOffsets.l5}px)`,
             }}
           >
             <div className="card-layer-inner" style={{ borderRadius: '14px' }}>
               <div className="card-layer-content">
-                {!pureMode && (
+                {!effectivePure && (
                   <>
                     <div className="absolute inset-0" dangerouslySetInnerHTML={{ __html: frontSvg }} />
                     <div
+                      ref={opticalRef}
                       className={`optical-layer coat-${pack.recommendedCoating}`}
                       style={{
                         borderRadius: '14px',
-                        ['--pointer-x' as string]: `${tilt.px}%`,
-                        ['--pointer-y' as string]: `${tilt.py}%`,
+                        ['--pointer-x' as string]: '50%',
+                        ['--pointer-y' as string]: '50%',
                       }}
                     />
                     <div
+                      ref={glassRef}
                       className="acrylic-front-glass"
                       style={{
                         borderRadius: '14px',
-                        ['--pointer-x' as string]: `${tilt.px}%`,
-                        ['--pointer-y' as string]: `${tilt.py}%`,
+                        ['--pointer-x' as string]: '50%',
+                        ['--pointer-y' as string]: '50%',
                       }}
                     />
                   </>
@@ -346,12 +418,14 @@ export function ShowcaseGalleryModal({
   onSelectPack,
   onQuickExportPackPng,
 }: ShowcaseGalleryModalProps) {
+  const [collectionTab, setCollectionTab] = useState<'ai' | 'photo25d'>('ai');
   const [explodedAll, setExplodedAll] = useState(false);
   const [pureAll, setPureAll] = useState(false);
 
   if (!open) return null;
 
   const aiGirlPacks = SAMPLE_PACKS.filter((p) => AI_GIRL_IDS.has(p.id));
+  const displayedPacks = collectionTab === 'photo25d' ? PUBLIC_PHOTO_25D_PACKS : aiGirlPacks;
 
   return (
     <div
@@ -378,7 +452,34 @@ export function ShowcaseGalleryModal({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex p-0.5 rounded-full apple-segmented">
+              <button
+                type="button"
+                aria-pressed={collectionTab === 'ai'}
+                onClick={() => setCollectionTab('ai')}
+                className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer whitespace-nowrap ${
+                  collectionTab === 'ai'
+                    ? 'apple-segmented-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.showcase.tabAiGirls}
+              </button>
+              <button
+                type="button"
+                aria-pressed={collectionTab === 'photo25d'}
+                onClick={() => setCollectionTab('photo25d')}
+                className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer whitespace-nowrap ${
+                  collectionTab === 'photo25d'
+                    ? 'apple-segmented-active font-semibold'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.showcase.tabPhoto25d}
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setPureAll((prev) => !prev)}
@@ -418,10 +519,14 @@ export function ShowcaseGalleryModal({
           </div>
         </div>
 
-        {/* 5-Card Multi-Style Exhibition Grid */}
+        {/* Multi-Style Exhibition Grid */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-            {aiGirlPacks.map((pack) => (
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 ${
+              collectionTab === 'photo25d' ? 'lg:grid-cols-4' : 'lg:grid-cols-3 xl:grid-cols-5'
+            } gap-3.5`}
+          >
+            {displayedPacks.map((pack) => (
               <ShowcaseMiniCard
                 key={pack.id}
                 pack={pack}
@@ -430,7 +535,9 @@ export function ShowcaseGalleryModal({
                 exploded={explodedAll}
                 pureMode={pureAll}
                 active={activePackId === pack.id}
-                onQuickExportPng={() => onQuickExportPackPng(pack.id, pureAll)}
+                onQuickExportPng={() =>
+                  onQuickExportPackPng(pack.id, pureAll || Boolean(pack.recommendedPureMode))
+                }
                 onSelect={() => {
                   onSelectPack(pack.id);
                   onClose();

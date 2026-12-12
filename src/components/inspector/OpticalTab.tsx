@@ -1,10 +1,13 @@
 import type { Translations } from '../../i18n/translations';
 import type { CoatingId } from '../../types/card';
+import { PureModeNotice } from './PureModeNotice';
 
 interface OpticalTabProps {
   t: Translations;
   coating: CoatingId;
+  pureMode: boolean;
   onSelectCoating: (coat: CoatingId) => void;
+  onExitPureMode: () => void;
 }
 
 const COATING_LIST: CoatingId[] = ['holo', 'clear', 'glitter', 'gold', 'prism'];
@@ -17,9 +20,16 @@ const COATING_SWATCH_STYLES: Record<CoatingId, string> = {
   prism: 'conic-gradient(from 120deg, #ffbdd0, #ffe7a8, #b2f2de, #b2d4ff, #dfc0ff, #ffbdd0)',
 };
 
-export function OpticalTab({ t, coating, onSelectCoating }: OpticalTabProps) {
+export function OpticalTab({
+  t,
+  coating,
+  pureMode,
+  onSelectCoating,
+  onExitPureMode,
+}: OpticalTabProps) {
   return (
     <div className="space-y-2.5">
+      <PureModeNotice t={t} pureMode={pureMode} onExitPureMode={onExitPureMode} />
       {COATING_LIST.map((coat) => {
         const active = coating === coat;
         const info = t.coatings[coat];

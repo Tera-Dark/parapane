@@ -13,10 +13,10 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { AspectRatioId } from '../types/card';
-import type { WallpaperTargetPreset } from '../utils/wallpaperExporter';
+import { selectSupportedVideoMime, type WallpaperTargetPreset } from '../utils/wallpaperExporter';
 
 interface ExportModalProps {
   open: boolean;
@@ -26,11 +26,13 @@ interface ExportModalProps {
   initialTab?: 'wallpaper' | 'card';
   exportProgress: { label: string; pct: number } | null;
   onClose: () => void;
+  onCancelExport?: () => void;
   onExportSharePng: (scale: 1 | 2 | 3) => void;
   onCopySharePng: (scale: 1 | 2 | 3) => void;
   onExportTransparent: (scale: 1 | 2 | 3) => void;
   onExportGalleryScene: (scale: 1 | 2 | 3) => void;
   onExportPrintDieCut: (scale: 1 | 2 | 3) => void;
+  onExportDieCutSvg: () => void;
   onExportLayersPng: () => void;
   onExportWallpaperEngine: (target: WallpaperTargetPreset) => void;
   onExportLoopingVideo: (target: WallpaperTargetPreset, durationSec: 4 | 6) => void;
@@ -57,11 +59,13 @@ export function ExportModal({
   initialTab = 'card',
   exportProgress,
   onClose,
+  onCancelExport,
   onExportSharePng,
   onCopySharePng,
   onExportTransparent,
   onExportGalleryScene,
   onExportPrintDieCut,
+  onExportDieCutSvg,
   onExportLayersPng,
   onExportWallpaperEngine,
   onExportLoopingVideo,
@@ -75,6 +79,7 @@ export function ExportModal({
     defaultTargetFromAspect(activeAspectRatio)
   );
   const [videoDuration, setVideoDuration] = useState<4 | 6>(4);
+  const detectedVideo = useMemo(() => selectSupportedVideoMime(), []);
 
   useEffect(() => {
     if (open) {
@@ -164,9 +169,20 @@ export function ExportModal({
         {/* Active Export Progress Banner */}
         {exportProgress && (
           <div className="p-3 rounded-[16px] apple-glass-tinted space-y-1.5">
-            <div className="flex items-center justify-between text-[11.5px] font-medium">
+            <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium">
               <span>{exportProgress.label}</span>
-              <span className="font-mono-code">{exportProgress.pct}%</span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono-code">{exportProgress.pct}%</span>
+                {onCancelExport && (
+                  <button
+                    type="button"
+                    onClick={onCancelExport}
+                    className="px-2 py-0.5 rounded-full bg-rose-600/90 hover:bg-rose-600 text-white text-[10.5px] font-medium cursor-pointer"
+                  >
+                    {t.exportModal.cancelExportBtn}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="h-1.5 w-full rounded-full bg-slate-900/10 dark:bg-white/15 overflow-hidden">
               <div
@@ -272,8 +288,8 @@ export function ExportModal({
                     </p>
                   </div>
                 </div>
-                <span className="font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-slate-900/[0.06] dark:bg-white/[0.12] text-slate-700 dark:text-slate-200 shrink-0">
-                  {t.exportModal.videoBadge}
+                <span className="font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-slate-900/[0.06] dark:bg-white/[0.12] text-slate-700 dark:text-slate-200 shrink-0 uppercase">
+                  {detectedVideo ? detectedVideo.ext : 'N/A'} · {t.exportModal.videoBadge}
                 </span>
               </div>
 
@@ -306,6 +322,12 @@ export function ExportModal({
                   <span>{t.exportModal.videoBtn}</span>
                 </button>
               </div>
+
+              {detectedVideo?.ext === 'webm' && (
+                <p className="text-[10.5px] text-amber-700 dark:text-amber-300/90 leading-snug">
+                  {t.exportModal.webmHint}
+                </p>
+              )}
             </div>
 
             {/* Option 3: Zero-Install Full-Bleed Depth PNG */}
@@ -455,13 +477,13 @@ export function ExportModal({
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onExportPrintDieCut(scale)}
-                  className="w-full p-3.5 hover:bg-white/45 dark:hover:bg-white/[0.06] flex items-center justify-between gap-3 text-left transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-full p-3.5 hover:bg-white/45 dark:hover:bg-white/[0.06] flex items-center justify-between gap-2 transition-colors">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onExportPrintDieCut(scale)}
+                    className="flex-1 flex items-start gap-2.5 min-w-0 text-left disabled:opacity-50 cursor-pointer"
+                  >
                     <Scissors className="w-4 h-4 mt-0.5 text-[var(--apple-accent-text)] shrink-0" aria-hidden="true" />
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-semibold">{t.exportModal.printTitle}</div>
@@ -469,11 +491,21 @@ export function ExportModal({
                         {t.exportModal.printDesc}
                       </div>
                     </div>
+                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={onExportDieCutSvg}
+                      className="px-2 py-0.5 rounded-full apple-glass-pill font-mono-code text-[10px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+                    >
+                      {t.exportModal.vectorSvgBtn}
+                    </button>
+                    <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400">
+                      {scale}×
+                    </span>
                   </div>
-                  <span className="font-mono-code text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                    {scale}×
-                  </span>
-                </button>
+                </div>
 
                 <button
                   type="button"
