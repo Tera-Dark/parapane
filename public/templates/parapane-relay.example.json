@@ -7,5 +7,9 @@
   "apiKey": "",
   "authHeader": "",
   "customHeaders": {},
-  "notes": "Zero vendor lock-in. Supported protocols: openai-chat | gemini-native | openai-images | custom-json. Fill in your own baseUrl, model, and optional apiKey before importing into ParaPane (stored in page memory only)."
+  "plannerProtocol": "openai-chat",
+  "plannerBaseUrl": "",
+  "plannerModel": "",
+  "plannerApiKey": "",
+  "notes": "Zero vendor lock-in. Supported protocols: openai-chat | gemini-native | openai-images | custom-json. Fill planner* fields only if pairing a separate reasoning LLM (e.g. DeepSeek) with an image model. Credentials stay in page memory only."
 }

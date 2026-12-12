@@ -1,7 +1,7 @@
 {
   "name": "parapane",
-  "version": "1.1.0",
-  "description": "Open-source 4D parallax transparent acrylic card studio — sleek 3mm optical depth engine, Pure 3D Mode, 5 AI-girl 4-layer showcases, unlocked AI layer splitting, Apple frosted-glass UI & print-ready PNG export.",
+  "version": "1.2.0",
+  "description": "Open-source 4D parallax transparent acrylic card studio — 3mm optical depth engine, Pure 3D Mode, 5 AI-girl + 4 Real-Photo 2.5D showcases, dual-model AI layer splitting, Wallpaper Engine & vector die-cut export.",
   "homepage": "https://tera-dark.github.io/parapane/",
   "repository": {
     "type": "git",
